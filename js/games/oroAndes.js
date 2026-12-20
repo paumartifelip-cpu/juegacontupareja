@@ -5,7 +5,7 @@ export const GOODS_ORDER = ['oro', 'esmeralda', 'plata', 'poncho', 'cacao', 'caf
 export const ALL_TYPES = [...GOODS_ORDER, 'llama'];
 
 export const ITEM_META = {
-  oro:       { label: 'Oro Inca',   short: 'Oro',   count: 6,  minSell: 2, bg: '#f4c531', text: '#1b1f2a', expensive: true,  img: 'assets/andes-oro.jpg' },
+  oro:       { label: 'Oro Inca',   short: 'Oro',   count: 6,  minSell: 2, bg: '#f4c531', text: '#1b1f2a', expensive: true,  img: 'assets/andes-oro.svg' },
   esmeralda: { label: 'Esmeralda',  short: 'Esm',   count: 6,  minSell: 2, bg: '#2e9e64', text: '#ffffff', expensive: true,  img: 'assets/andes-esmeralda.jpg' },
   plata:     { label: 'Plata',      short: 'Pla',   count: 6,  minSell: 2, bg: '#8ea0b2', text: '#ffffff', expensive: true,  img: 'assets/andes-plata.jpg' },
   poncho:    { label: 'Poncho',     short: 'Pon',   count: 8,  minSell: 1, bg: '#c94b4b', text: '#ffffff', expensive: false, img: 'assets/andes-poncho.jpg' },
