@@ -42,7 +42,7 @@ body:is([data-game='sobremesa'], [data-game='quienEsMas'], [data-game='impostor'
 .fm .fm-btn-grande { width: 100%; min-height: 62px; font-size: 20px; margin-top: 18px; }
 .fm .fm-btn-peq { min-height: 50px; font-size: 15px; }
 .fm .fm-reiniciar { position: fixed; left: 16px; top: 16px; z-index: 6; width: auto; padding: 7px 14px; border-radius: 99px; background: var(--crema); color: var(--tinta); font-size: .82rem; font-weight: 700; }
-.fm-suave { margin: 8px 0 0; font-size: 14px; opacity: .8; }
+.fm-suave { margin: 8px 0 0; font-size: 15px; opacity: .92; }
 
 /* Preparación */
 .fm-intro { margin: 10px 0 0; font-size: 17px; opacity: .92; }
@@ -127,6 +127,8 @@ body:is([data-game='sobremesa'], [data-game='quienEsMas'], [data-game='impostor'
 /* El Impostor Mexicano */
 .fm-impostor { --fondo: #c2185b; --acento: #9c1249; }
 .im-carta { --tipo: #9c1249; }
+.im-carta .fm-carta-texto { font-size: clamp(34px, 10vw, 48px); line-height: 1.05; overflow-wrap: anywhere; }
+.fm-impostor .fm-barra .fm-chip-btn { padding: 6px 12px; font-size: 13px; opacity: .85; }
 .im-es-impostor { --tipo: #9c1249; }
 .im-icono { width: 84px; height: 84px; }
 .im-dorso .im-icono { width: 70px; height: 70px; }
@@ -139,5 +141,38 @@ body:is([data-game='sobremesa'], [data-game='quienEsMas'], [data-game='impostor'
 .im-desvela summary { list-style: none; margin: 0 auto 14px; }
 .im-desvela summary::-webkit-details-marker { display: none; }
 .im-desvela[open] summary { display: none; }
+
+/* Preparación pensada para el móvil: bloques claros, lista grande y botón fijo abajo */
+.fm-preparar { padding-bottom: 96px; }
+.fm-cabecera { margin-bottom: 18px; }
+.fm-preparar .fm-intro { font-size: 16px; line-height: 1.5; opacity: 1; }
+.fm-bloque { margin-top: 14px; padding: 16px; border-radius: 22px; background: rgba(0, 0, 0, .16); }
+.fm-bloque h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 20px; }
+.fm-paso { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f3c451; color: var(--tinta); font-size: 16px; }
+.fm-cuenta { margin-left: auto; padding: 3px 10px; border-radius: 99px; background: rgba(255, 255, 255, .18); font: 800 14px 'Plus Jakarta Sans', sans-serif; }
+.fm-ayuda { margin: 10px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--crema); opacity: .95; }
+.fm-preparar .fm-nuevo input { min-height: 54px; font-size: 17px; }
+.fm-preparar .fm-nuevo .fm-btn { min-height: 54px; padding: 0 18px; }
+.fm-lista { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fm-lista li { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 6px 4px 8px; border-radius: 16px; background: var(--crema); color: var(--tinta); }
+.fm-num { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-right: 6px; border-radius: 50%; background: rgba(0, 0, 0, .08); font-size: 14px; }
+.fm-lista span { flex: 1; min-width: 0; font-weight: 800; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm .fm-lista button { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; }
+.fm .fm-lista button:disabled { opacity: .2; }
+.fm-lista svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.fm .fm-lista .fm-quitar { color: var(--acento); background: rgba(0, 0, 0, .06); }
+.fm-preparar .fm-ops { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.fm-preparar .fm-ops-rejilla { grid-template-columns: 1fr 1fr; }
+.fm-preparar .fm-ops-rejilla .fm-op:first-child { grid-column: 1 / -1; }
+.fm-preparar .fm-ops-rejilla .fm-op:last-child:nth-child(even) { grid-column: 1 / -1; }
+.fm .fm-preparar .fm-op { min-width: 0; min-height: 52px; padding: 6px 10px; font-size: 15.5px; line-height: 1.2; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 2px rgba(253, 236, 203, .45); }
+.fm .fm-preparar .fm-op.is-on { background: var(--crema); color: var(--tinta); box-shadow: 0 3px 0 rgba(0, 0, 0, .2); }
+.fm-pie { position: sticky; bottom: 0; z-index: 5; margin: 18px -18px -40px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fondo) 30%); }
+.fm-pie .fm-btn-grande { margin-top: 0; }
+@media (max-width: 420px) {
+  .fm { padding-left: 14px; padding-right: 14px; }
+  .fm-bloque { padding: 14px 12px; }
+  .fm-pie { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
+}
 
 @media (prefers-reduced-motion: reduce) { .fm * { animation: none !important; transition: none !important; } }

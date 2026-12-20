@@ -288,7 +288,7 @@ export function renderGame(container, s, ctx) {
     html = pantallaPreparar({
       s, minimo: MINIMO,
       titulo: 'El Impostor Mexicano',
-      intro: 'Todos reciben la misma palabra secreta… menos el impostor. Cada quien dice una palabra relacionada y luego votan. ¿Lo atrapan o se sale con la suya?',
+      intro: 'Todos ven la misma palabra secreta… menos el impostor. ¡Descúbranlo antes de que la adivine!',
       textos: {
         quien: '¿Quiénes juegan?',
         ejemplo: 'Lupita, Memo, la tía…',

@@ -74,28 +74,37 @@ export function pantallaPreparar({ s, titulo, intro, minimo, opciones, extra = '
   const n = s.jugadores.length;
   const op = (key, valor, texto) =>
     `<button type="button" class="fm-op ${s.opciones[key] === valor ? 'is-on' : ''}" data-opt="${key}" data-val='${JSON.stringify(valor)}'>${texto}</button>`;
+  const faltan = Math.max(0, minimo - n);
   return `
   <section class="fm-panel fm-preparar">
-    <h1>${titulo}</h1>
-    <p class="fm-intro">${intro}</p>
-    <h2>${tx.quien}</h2>
-    <form class="fm-nuevo" data-form="jugador">
-      <input type="text" maxlength="18" placeholder="${tx.ejemplo}" autocomplete="off" value="${esc(borrador)}" ${n >= MAX_JUGADORES ? 'disabled' : ''} />
-      <button class="fm-btn fm-btn-peq" type="submit">${tx.anadir}</button>
-    </form>
-    <ol class="fm-chips">
-      ${s.jugadores.map((j, i) => `<li><span>${esc(j)}</span>
-        <button type="button" data-move="${i}" data-dir="-1" aria-label="Subir a ${esc(j)}" ${i === 0 ? 'disabled' : ''}>‹</button>
-        <button type="button" data-move="${i}" data-dir="1" aria-label="Bajar a ${esc(j)}" ${i === n - 1 ? 'disabled' : ''}>›</button>
-        <button type="button" data-remove="${i}" aria-label="Quitar a ${esc(j)}">×</button></li>`).join('')}
-    </ol>
-    <p class="fm-suave">${n < minimo ? tx.faltan(minimo) : tx.orden}</p>
-    ${opciones.map(g => `
-      <h2>${g.titulo}</h2>
-      <div class="fm-ops">${g.valores.map(([v, t]) => op(g.key, v, t)).join('')}</div>
-      ${g.nota ? `<p class="fm-suave">${g.nota}</p>` : ''}`).join('')}
+    <header class="fm-cabecera">
+      <h1>${titulo}</h1>
+      <p class="fm-intro">${intro}</p>
+    </header>
+    <div class="fm-bloque">
+      <h2><span class="fm-paso">1</span>${tx.quien}<small class="fm-cuenta">${n}</small></h2>
+      <form class="fm-nuevo" data-form="jugador">
+        <input type="text" maxlength="18" enterkeyhint="done" placeholder="${tx.ejemplo}" autocomplete="off" value="${esc(borrador)}" ${n >= MAX_JUGADORES ? 'disabled' : ''} />
+        <button class="fm-btn fm-btn-peq" type="submit">${tx.anadir}</button>
+      </form>
+      ${n ? `<ol class="fm-lista">
+        ${s.jugadores.map((j, i) => `<li><b class="fm-num">${i + 1}</b><span>${esc(j)}</span>
+          <button type="button" data-move="${i}" data-dir="-1" aria-label="Subir a ${esc(j)}" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button type="button" data-move="${i}" data-dir="1" aria-label="Bajar a ${esc(j)}" ${i === n - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button type="button" class="fm-quitar" data-remove="${i}" aria-label="Quitar a ${esc(j)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></li>`).join('')}
+      </ol>` : ''}
+      <p class="fm-ayuda">${n < minimo ? tx.faltan(minimo) : tx.orden}</p>
+    </div>
+    ${opciones.map((g, k) => `
+    <div class="fm-bloque">
+      <h2><span class="fm-paso">${k + 2}</span>${g.titulo}</h2>
+      <div class="fm-ops ${g.valores.length > 4 ? 'fm-ops-rejilla' : ''}">${g.valores.map(([v, t]) => op(g.key, v, t)).join('')}</div>
+      ${g.nota ? `<p class="fm-ayuda">${g.nota}</p>` : ''}
+    </div>`).join('')}
     ${extra}
-    <button type="button" class="fm-btn fm-btn-grande" data-act="start" ${n < minimo ? 'disabled' : ''}>${tx.empezar}</button>
+    <div class="fm-pie">
+      <button type="button" class="fm-btn fm-btn-grande" data-act="start" ${n < minimo ? 'disabled' : ''}>${n < minimo ? (faltan === 1 ? 'Falta 1 persona' : `Faltan ${faltan} personas`) : tx.empezar}</button>
+    </div>
   </section>`;
 }
 
