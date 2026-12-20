@@ -493,32 +493,9 @@ function updateChrome() {
 
 function renderStoreCard(g, canPick) {
   return `
-    <article class="store-card-wrap">
-      <button type="button" class="store-poster" style="--grad:${g.grad};--tilt:${g.tilt};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
-        <span class="store-star">${STAR_SVG}</span>
-        <img class="store-poster-img" src="${g.icon}" alt="${escapeHtml(g.name)}" />
-      </button>
-      <div class="store-card-meta">
-        <strong>${escapeHtml(g.short)}</strong>
-        <button type="button" class="store-get-btn" style="background:${g.btnBg};color:${g.darkText ? '#1b1f2a' : '#fff'};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
-          Jugar
-        </button>
-      </div>
-    </article>
-  `;
-}
-
-function renderBannerCard(g, canPick) {
-  return `
-    <button type="button" class="store-banner" style="--grad:${g.grad};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
-      <img class="store-banner-bg" src="${g.guide}" alt="" />
-      <span class="store-banner-scrim"></span>
-      <span class="store-star">${STAR_SVG}</span>
-      <span class="store-play-circle">${PLAY_SVG}</span>
-      <span class="store-banner-label">
-        <strong>${escapeHtml(g.name)}</strong>
-        <small>${escapeHtml(g.meta)}</small>
-      </span>
+    <button type="button" class="flat-hero-card ${g.darkText ? 'dark-text' : ''}" style="--c:${g.color};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
+      <img class="fhc-img" src="${g.icon}" alt="${escapeHtml(g.name)}" />
+      <strong class="fhc-title">${escapeHtml(g.short)}</strong>
     </button>
   `;
 }
@@ -527,7 +504,8 @@ function renderHome() {
   const canPick = !(net.mode === 'guest' && net.isOnline());
   const all = Object.values(GAMES);
   const featuredRow = all.slice(0, 4);
-  const previewRow = all.slice(4);
+  const extraRow = all.slice(4);
+  const heroGame = GAMES.oroAndes;
 
   appEl.innerHTML = `
     ${net.mode === 'guest' && net.isOnline() ? `
@@ -537,24 +515,84 @@ function renderHome() {
       </div>
     ` : ''}
 
-    <section class="store-rail-scroll" aria-label="Destacados de hoy">
+    <div class="flat-hero-greeting">
+      <span>Hola,</span>
+      <h1>${escapeHtml(state.myName)}</h1>
+    </div>
+
+    <section class="flat-hero-grid" aria-label="Juegos destacados">
       ${featuredRow.map(g => renderStoreCard(g, canPick)).join('')}
     </section>
 
-    <div class="store-section-head">
-      <h2>Más para jugar hoy</h2>
-      <button type="button" class="store-see-all" id="btn-see-all-games">Ver todos</button>
+    <div class="flat-lower-grid">
+      <section>
+        <h2 class="col-title">Empieza por aquí</h2>
+        <div class="featured-card">
+          <div class="featured-thumb">
+            <img src="${heroGame.icon}" alt="${escapeHtml(heroGame.name)}" />
+          </div>
+          <div class="featured-body">
+            <h3>${escapeHtml(heroGame.name)}</h3>
+            <p>${escapeHtml(heroGame.meta)}</p>
+            <button type="button" class="terra-btn" data-start-game="${heroGame.id}" ${canPick ? '' : 'disabled'}>Jugar</button>
+          </div>
+        </div>
+
+        <h2 class="col-title" style="margin-top:26px;">Más juegos</h2>
+        <div class="flat-hero-grid flat-hero-sub">
+          ${extraRow.map(g => renderStoreCard(g, canPick)).join('')}
+        </div>
+      </section>
+
+      <section>
+        <h2 class="col-title">Para ti, hoy</h2>
+        <div class="flat-row-card">
+          <button type="button" class="flat-row-item" id="row-create">
+            <div class="row-item-left">
+              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg></div>
+              <div>
+                <strong>${state.roomCode ? `Sala ${escapeHtml(state.roomCode)}` : 'Crear sala online'}</strong>
+                <small>${state.roomStatus === 'online' ? 'Ya estáis conectados' : 'Comparte un enlace'}</small>
+              </div>
+            </div>
+            <span class="row-chevron">›</span>
+          </button>
+
+          <button type="button" class="flat-row-item" id="row-join">
+            <div class="row-item-left">
+              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></div>
+              <div>
+                <strong>Unirme con código</strong>
+                <small>Entra con el código</small>
+              </div>
+            </div>
+            <span class="row-chevron">›</span>
+          </button>
+
+          <button type="button" class="flat-row-item" id="row-bot">
+            <div class="row-item-left">
+              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M12 6V3"/></svg></div>
+              <div>
+                <strong>Contra la máquina</strong>
+                <small>${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'Activo ahora' : 'Juega solo cuando quieras'}</small>
+              </div>
+            </div>
+            <span class="row-chevron">›</span>
+          </button>
+
+          <button type="button" class="flat-row-item" id="row-local">
+            <div class="row-item-left">
+              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/></svg></div>
+              <div>
+                <strong>En pareja (local)</strong>
+                <small>${state.roomStatus !== 'online' && state.playMode === 'local' ? 'Activo ahora' : 'En el mismo dispositivo'}</small>
+              </div>
+            </div>
+            <span class="row-chevron">›</span>
+          </button>
+        </div>
+      </section>
     </div>
-
-    <section class="store-banner-row" aria-label="Más juegos">
-      ${previewRow.map(g => renderBannerCard(g, canPick)).join('')}
-    </section>
-
-    <section class="store-mode-strip" aria-label="Modo de juego">
-      <button type="button" class="store-mode-chip ${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'active' : ''}" id="hms-bot">Contra la máquina</button>
-      <button type="button" class="store-mode-chip ${state.roomStatus !== 'online' && state.playMode === 'local' ? 'active' : ''}" id="hms-local">En pareja (local)</button>
-      <button type="button" class="store-mode-chip ${state.roomStatus === 'online' ? 'active' : ''}" id="hms-online">En pareja (online)</button>
-    </section>
   `;
 
   const switchOffline = (mode, msg) => {
@@ -566,10 +604,24 @@ function renderHome() {
     renderCurrent();
   };
 
-  appEl.querySelector('#hms-bot')?.addEventListener('click', () => switchOffline('bot', 'Modo contra la máquina activado'));
-  appEl.querySelector('#hms-local')?.addEventListener('click', () => switchOffline('local', 'Modo en pareja (local) activado'));
-  appEl.querySelector('#hms-online')?.addEventListener('click', () => navigateTab('room'));
-  appEl.querySelector('#btn-see-all-games')?.addEventListener('click', () => navigateTab('games'));
+  appEl.querySelector('#row-bot')?.addEventListener('click', () => switchOffline('bot', 'Modo contra la máquina activado'));
+  appEl.querySelector('#row-local')?.addEventListener('click', () => switchOffline('local', 'Modo en pareja (local) activado'));
+  appEl.querySelector('#row-join')?.addEventListener('click', () => {
+    searchModal?.classList.remove('hidden');
+    setTimeout(() => quickCodeInput?.focus(), 60);
+  });
+  appEl.querySelector('#row-create')?.addEventListener('click', async () => {
+    if (state.roomCode) { copyInviteLink(); return; }
+    try {
+      state.names = [state.myName, 'Pareja'];
+      await net.createRoom(state.myName);
+      sfx.gem();
+      showToast('Sala creada · pulsa de nuevo para copiar enlace');
+      renderCurrent();
+    } catch (err) {
+      showToast(err.message || 'No se pudo crear la sala');
+    }
+  });
   appEl.querySelectorAll('[data-start-game]').forEach(btn => {
     btn.addEventListener('click', () => startGame(btn.dataset.startGame));
   });
