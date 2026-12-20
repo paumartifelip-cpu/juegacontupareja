@@ -1397,13 +1397,13 @@ body.appstore-body {
   color: var(--muted);
 }
 
-/* Collapsible slide-in sidebar drawer */
+/* Collapsible slide-in sidebar drawer — no blur or dim over content */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(27, 31, 42, 0.28);
-  backdrop-filter: blur(2px);
+  background: transparent;
+  backdrop-filter: none;
 }
 
 .nav-drawer {
@@ -1415,13 +1415,13 @@ body.appstore-body {
   width: 280px;
   max-width: 82vw;
   background: #ffffff;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid rgba(27, 31, 42, 0.12);
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
   transform: translateX(-105%);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   overflow-y: auto;
 }
 .nav-drawer.open {
