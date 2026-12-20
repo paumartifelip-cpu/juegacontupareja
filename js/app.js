@@ -736,3 +736,15 @@ chatForm.addEventListener('submit', (e) => {
 });
 
 renderCurrent();
+
+// Si esta pestaña tenía una sala abierta (recarga, vuelta desde otra app), se recupera su sitio.
+const savedRoom = net.savedRoom();
+if (savedRoom) {
+  state.playMode = 'online';
+  state.names = [state.myName, 'Pareja'];
+  state.prefillCode = '';
+  state.tab = 'home';
+  withRoom(() => net.resume(state.myName), savedRoom.mode === 'host'
+    ? `Sala ${savedRoom.code} recuperada. Si estabais jugando, empezad la partida de nuevo.`
+    : `Has vuelto a la sala ${savedRoom.code}.`);
+}

@@ -1,6 +1,6 @@
 // Exhaustive Multi-Suite Hardening & Worldwide Online Simulation
 // Suites:
-//   A) WebRTC NetManager Mock Simulation (connect, seq dedup, outbox, guest reconnect replacing stale socket, 3rd-player __busy rejection)
+//   A) NetManager over WebSocket against the real room logic (connect, seq dedup, order, 3rd-player rejection, guest reload/reconnect)
 //   B) Hidden-Information Redaction & Anti-Cheat Assertions (all 6 games)
 //   C) Adversarial / Malformed / Out-of-Turn Fuzz Suite
 //   D) 300-Match Global Tournament (50 countries, 50 matches per game across all 6 games & 3 Guerra de Rebajas maps, full Host <-> Redacted Guest sync + renderGame smoke check)
@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { NetManager, sanitizeRoomCode, randomRoomCode } from '../js/net.js';
+import { installFakeCloud, flush } from './fake-cloud.mjs';
 import { redactStateForPlayer, escapeHtml, cleanText } from '../js/utils.js';
 import { pickBotAction } from '../js/bot.js';
 import * as cs from '../js/games/citaSorpresa.js';
@@ -46,82 +47,10 @@ function makeMockContainer() {
 }
 
 // ============================================================================
-// SUITE A: NetManager WebRTC Mock Simulation (Reconnect, Dedup, Busy Room)
+// SUITE A: NetManager por WebSocket contra el servidor real simulado (sala, dedup, sala llena, reconexión)
 // ============================================================================
 async function runNetManagerSuite() {
-  const peerRegistry = new Map();
-
-  class MockConn {
-    constructor(metadata = {}) {
-      this.metadata = metadata;
-      this.open = false;
-      this.peerConn = null;
-      this._listeners = {};
-    }
-    on(ev, fn) {
-      (this._listeners[ev] ||= []).push(fn);
-    }
-    removeAllListeners() {
-      this._listeners = {};
-    }
-    _emit(ev, arg) {
-      for (const fn of [...(this._listeners[ev] || [])]) fn(arg);
-    }
-    send(data) {
-      if (!this.open || !this.peerConn || !this.peerConn.open) return;
-      const cloned = structuredClone(data);
-      queueMicrotask(() => this.peerConn._emit('data', cloned));
-    }
-    close() {
-      if (!this.open) return;
-      this.open = false;
-      this._emit('close');
-      if (this.peerConn && this.peerConn.open) {
-        this.peerConn.open = false;
-        this.peerConn._emit('close');
-      }
-    }
-  }
-
-  class MockPeer {
-    constructor(idOrOpts, maybeOpts) {
-      this.id = typeof idOrOpts === 'string' ? idOrOpts : 'guest-' + Math.random().toString(36).slice(2, 8);
-      this._listeners = {};
-      peerRegistry.set(this.id, this);
-      queueMicrotask(() => this._emit('open', this.id));
-    }
-    on(ev, fn) { (this._listeners[ev] ||= []).push(fn); }
-    _emit(ev, arg) { for (const fn of [...(this._listeners[ev] || [])]) fn(arg); }
-    connect(targetId, opts = {}) {
-      const hostPeer = peerRegistry.get(targetId);
-      const cGuest = new MockConn(opts.metadata || {});
-      const cHost = new MockConn(opts.metadata || {});
-      cGuest.peerConn = cHost;
-      cHost.peerConn = cGuest;
-      queueMicrotask(() => {
-        if (!hostPeer) {
-          cGuest._emit('error', new Error('not found'));
-          return;
-        }
-        hostPeer._emit('connection', cHost);
-        queueMicrotask(() => {
-          cHost.open = true;
-          cGuest.open = true;
-          cHost._emit('open');
-          cGuest._emit('open');
-        });
-      });
-      return cGuest;
-    }
-    reconnect() {}
-    destroy() { peerRegistry.delete(this.id); }
-  }
-
-  globalThis.window = {
-    Peer: MockPeer,
-    addEventListener() {},
-  };
-
+  const cloud = installFakeCloud();
   const hostMsgs = [];
   const guestMsgs = [];
   const thirdErrors = [];
@@ -132,44 +61,75 @@ async function runNetManagerSuite() {
 
   const code = await host.createRoom('Pau');
   assert(code.length === 5 && sanitizeRoomCode(code) === code, 'Valid 5-char room code');
+  assert(host.ws.url.startsWith('wss://juegacontupareja.test/ws?'), 'Uses wss on the same domain in production');
   await guest.joinRoom(code, 'Marta');
-  await new Promise(r => setTimeout(r, 25));
+  await flush(25);
 
   assert(host.isOnline() && guest.isOnline(), 'Host & Guest online');
   assert(hostMsgs.some(m => m.type === 'hello' && m.name === 'Marta'), 'Host received Guest hello');
+  assert(guestMsgs.some(m => m.type === 'hello' && m.name === 'Pau'), 'Guest received Host hello');
 
-  // Test duplicate _seq rejection
-  guest.conn._rawDupTest = true;
-  host.conn.peerConn.send({ type: 'chat', text: 'hola', _seq: 99 });
-  host.conn.peerConn.send({ type: 'chat', text: 'hola-dup', _seq: 99 });
-  await new Promise(r => setTimeout(r, 20));
+  // Mensajes duplicados (mismo número de secuencia) se descartan
+  const dup = JSON.stringify({ t: 'm', s: guest._sid, n: 99, d: { type: 'chat', text: 'hola' } });
+  const dup2 = JSON.stringify({ t: 'm', s: guest._sid, n: 99, d: { type: 'chat', text: 'hola-dup' } });
+  guest.ws.send(dup);
+  guest.ws.send(dup2);
+  await flush(20);
   const chats = hostMsgs.filter(m => m.type === 'chat');
   assert(chats.length === 1 && chats[0].text === 'hola', 'Duplicate _seq packet dropped');
 
-  // Test 3rd player rejection (__busy) without disturbing connected Guest!
+  // El orden se mantiene
+  for (let i = 0; i < 20; i++) host.send({ type: 'chat', text: `m${i}` });
+  await flush(20);
+  const order = guestMsgs.filter(m => m.type === 'chat').map(m => m.text);
+  assert(order.join(',') === Array.from({ length: 20 }, (_, i) => `m${i}`).join(','), 'Messages arrive in order');
+
+  // Una tercera persona recibe "sala llena" sin molestar a la pareja
   const intruder = new NetManager({ onError: (e) => thirdErrors.push(e) });
   intruder.clientId = 'intruder-device-99';
-  await intruder.joinRoom(code, 'Intruso');
-  await new Promise(r => setTimeout(r, 30));
-  assert(thirdErrors.some(e => e.includes('2 jugadores')), '3rd player received busy error');
+  let intruderErr = null;
+  await intruder.joinRoom(code, 'Intruso').catch((e) => { intruderErr = e; });
+  await flush(30);
+  assert(intruderErr && intruderErr.message.includes('2 jugadores'), '3rd player received busy error');
   assert(host.isOnline() && guest.isOnline(), 'Original couple remained connected when 3rd tried joining');
 
-  // Test Guest reconnect with same clientId replacing stale Host socket & resetting sequence numbers!
+  // Sala inexistente: error claro
+  const lost = new NetManager();
+  let lostErr = null;
+  await lost.joinRoom('ZZZZZ', 'Nadie').catch((e) => { lostErr = e; });
+  assert(lostErr && /No existe ninguna sala/.test(lostErr.message), 'Unknown room gives a clear error');
+
+  // El invitado recarga (misma pestaña = mismo clientId): recupera su sitio y el anfitrión le acepta
   const guestReconnected = new NetManager({ onMessage: (m) => guestMsgs.push(m) });
-  guestReconnected.clientId = 'partner-device-1'; // same sessionStorage clientId!
+  guestReconnected.clientId = 'partner-device-1';
   await guestReconnected.joinRoom(code, 'Marta');
-  await new Promise(r => setTimeout(r, 30));
+  await flush(30);
   guestReconnected.send({ type: 'action', action: { type: 'pingAction' } });
-  await new Promise(r => setTimeout(r, 20));
+  await flush(20);
   assert(
     hostMsgs.some(m => m.type === 'action' && m.action?.type === 'pingAction'),
-    'Reconnected guest with _seq=1 was accepted by Host (per-conn _rxSeq reset worked!)'
+    'Reconnected guest with seq=1 was accepted by Host (new session resets dedup)'
   );
+  assert(guest.mode === 'local', 'The replaced old guest tab was closed');
+  assert(host.isOnline() && guestReconnected.isOnline(), 'Couple online after guest reload');
+
+  // Corte de red del invitado: los mensajes del anfitrión se reenvían al volver, sin duplicados
+  const before = guestMsgs.filter(m => m.type === 'chat').length;
+  guestReconnected.ws.drop();
+  await flush(5);
+  host.send({ type: 'chat', text: 'durante-el-corte' });
+  await flush(700);
+  assert(guestReconnected.isOnline() && host.isOnline(), 'Guest auto-reconnected after a network drop');
+  await flush(250);
+  const after = guestMsgs.filter(m => m.type === 'chat').map(m => m.text).slice(before);
+  assert(after.filter(t => t === 'durante-el-corte').length === 1, 'Message sent during the drop arrived exactly once');
 
   host.destroy();
   guest.destroy();
   guestReconnected.destroy();
-  delete globalThis.window;
+  intruder.destroy();
+  lost.destroy();
+  cloud.uninstall();
 }
 
 // ============================================================================
@@ -728,7 +688,7 @@ function runRepoAudit() {
 // ============================================================================
 const t0 = Date.now();
 await runNetManagerSuite();
-console.log('[OK] Suite A: WebRTC NetManager (connect, seq dedup, 3rd-player __busy, seamless clientId reconnect)');
+console.log('[OK] Suite A: WebSocket NetManager + sala (connect, dedup, order, sala llena, sala inexistente, reconexion por clientId)');
 
 runRedactionSuite();
 console.log('[OK] Suite B: Online Hidden-Information Redaction & Anti-Cheat (all 6 games)');

@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NetManager } from '../js/net.js';
+import { installFakeCloud } from './fake-cloud.mjs';
+import { SalaLogic, LIMITS, isAllowedOrigin, parseConnect } from '../worker/sala.js';
 import { redactStateForPlayer, sanitizeRemoteState } from '../js/utils.js';
 import { pickBotAction } from '../js/bot.js';
 import * as cita from '../js/games/citaSorpresa.js';
@@ -119,37 +121,238 @@ test('El estado recibido por la red no puede meter HTML', () => {
   assert.deepEqual(JSON.parse(out).n, 3);
 });
 
-test('Red: un intento de reconexión fallido no tumba la conexión buena posterior', (t) => {
+// Deja correr las promesas pendientes (con los relojes simulados no se puede usar setTimeout).
+async function drain(n = 30) { for (let i = 0; i < n; i++) await Promise.resolve(); }
+
+function fakeSessionStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+test('Red: un intento de reconexión fallido no tumba la conexión buena posterior', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
-  const peers = [];
-  class Emitter {
-    constructor() { this.h = {}; }
-    on(e, f) { (this.h[e] ||= []).push(f); }
-    emit(e, a) { (this.h[e] || []).forEach((f) => f(a)); }
-  }
-  globalThis.window = {
-    addEventListener() {},
-    Peer: class extends Emitter {
-      constructor() { super(); this.destroyed = false; peers.push(this); }
-      connect() { this.c = Object.assign(new Emitter(), { open: false, send() {}, close() { this.open = false; this.emit('close'); } }); return this.c; }
-      destroy() { this.destroyed = true; if (this.c?.open) this.c.close(); }
-      reconnect() {}
-    },
-  };
+  const cloud = installFakeCloud();
+  const host = new NetManager();
+  const code = await host.createRoom('Pau');
   const net = new NetManager();
-  net.joinRoom('ABCDE', 'Ana');
-  const open = (p) => { p.emit('open'); p.c.open = true; p.c.emit('open'); };
-  open(peers[0]);
+  await net.joinRoom(code, 'Ana');
+  await drain();
   assert.equal(net.connected, true);
-  peers[0].c.close(); // se corta
-  t.mock.timers.tick(1300);
-  peers[1].emit('error', {}); // primer reintento falla
-  t.mock.timers.tick(2500);
-  open(peers[2]); // el segundo funciona
+  cloud.FakeWebSocket.offline = true;
+  net.ws.drop(); // se corta
+  await drain();
+  t.mock.timers.tick(600); // primer reintento: falla (sin red)
+  await drain();
+  cloud.FakeWebSocket.offline = false;
+  t.mock.timers.tick(1100); // el segundo funciona
+  await drain();
   assert.equal(net.connected, true);
+  const ws = net.ws;
   t.mock.timers.tick(15500); // aquí saltaba el temporizador viejo
-  assert.equal(peers[2].destroyed, false);
-  assert.equal(peers.length, 3);
+  await drain();
+  assert.equal(net.ws, ws);
+  assert.equal(net.connected, true);
+  host.destroy();
   net.destroy();
-  delete globalThis.window;
+  cloud.uninstall();
+});
+
+test('Red: si el código ya está en uso al crear la sala, se genera otro', async () => {
+  const cloud = installFakeCloud();
+  const a = new NetManager();
+  const codeA = await a.createRoom('A');
+  const realRandom = Math.random;
+  // Fuerza que el primer código generado coincida con el de la sala A
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const forced = [...codeA].map((c) => (chars.indexOf(c) + 0.5) / chars.length);
+  let i = 0;
+  Math.random = () => (i < forced.length ? forced[i++] : realRandom());
+  const b = new NetManager();
+  let codeB;
+  try { codeB = await b.createRoom('B'); } finally { Math.random = realRandom; }
+  assert.notEqual(codeB, codeA);
+  assert.equal(b.mode, 'host');
+  a.destroy(); b.destroy(); cloud.uninstall();
+});
+
+test('Red: el invitado que recarga recupera su sitio y el anfitrión no pierde la partida', async () => {
+  const cloud = installFakeCloud();
+  const store = fakeSessionStorage();
+  globalThis.sessionStorage = store;
+  const hostMsgs = [];
+  let hostLeaves = 0;
+  const host = new NetManager({ onMessage: (m) => hostMsgs.push(m), onPeerLeave: () => hostLeaves++ });
+  host.clientId = 'host-cid-1';
+  const code = await host.createRoom('Pau');
+  globalThis.sessionStorage = fakeSessionStorage(); // la pestaña del invitado
+  const guestStore = globalThis.sessionStorage;
+  const guest = new NetManager();
+  await guest.joinRoom(code, 'Ana');
+  await drain();
+  assert.ok(host.isOnline());
+  // Recarga: se cierra la página y se abre otra con la misma sessionStorage
+  guest._suspend();
+  await drain();
+  assert.equal(host.isOnline(), false);
+  globalThis.sessionStorage = guestStore;
+  const guest2 = new NetManager();
+  assert.equal(guest2.clientId, guest.clientId);
+  assert.equal(guest2.savedRoom().code, code);
+  await guest2.resume('Ana');
+  await drain();
+  assert.ok(host.isOnline() && guest2.isOnline());
+  assert.equal(host.mode, 'host'); // la sala del anfitrión sigue igual
+  assert.ok(hostMsgs.filter((m) => m.type === 'hello').length >= 2);
+  host.destroy(); guest2.destroy(); cloud.uninstall();
+  delete globalThis.sessionStorage;
+});
+
+test('Red: el anfitrión que recarga recupera la misma sala (la partida en curso se pierde)', async () => {
+  const cloud = installFakeCloud();
+  globalThis.sessionStorage = fakeSessionStorage();
+  const hostStore = globalThis.sessionStorage;
+  const host = new NetManager();
+  const code = await host.createRoom('Pau');
+  globalThis.sessionStorage = fakeSessionStorage();
+  let guestLeft = 0, guestJoined = 0;
+  const guest = new NetManager({ onPeerLeave: () => guestLeft++, onPeerJoin: () => guestJoined++ });
+  await guest.joinRoom(code, 'Ana');
+  await drain();
+  host._suspend();
+  await drain();
+  assert.equal(guestLeft, 1);
+  assert.equal(guest.mode, 'guest'); // el invitado sigue esperando en la sala
+  globalThis.sessionStorage = hostStore;
+  const host2 = new NetManager();
+  await host2.resume('Pau');
+  await drain();
+  assert.equal(host2.roomCode, code);
+  assert.ok(host2.isOnline() && guest.isOnline());
+  assert.equal(guestJoined, 2);
+  host2.destroy(); guest.destroy(); cloud.uninstall();
+  delete globalThis.sessionStorage;
+});
+
+test('Red: otra persona no puede hacerse pasar por el anfitrión', async () => {
+  const cloud = installFakeCloud();
+  const host = new NetManager();
+  host.clientId = 'host-real';
+  const code = await host.createRoom('Pau');
+  const fake = new NetManager();
+  fake.clientId = 'impostor';
+  fake.mode = 'host'; fake.roomCode = code; fake._resetSession(); fake._manualClose = false;
+  await assert.rejects(() => fake._connect(false), /pertenece a otra persona/);
+  assert.ok(host.mode === 'host');
+  host.destroy(); fake.destroy(); cloud.uninstall();
+});
+
+// --- Servidor (Durable Object) ---
+
+function fakeCtx() {
+  const sockets = new Set();
+  const data = new Map();
+  const ctx = {
+    alarmAt: null,
+    acceptWebSocket(ws, tags) { ws.tags = tags; sockets.add(ws); },
+    getWebSockets(tag) { return [...sockets].filter((w) => !tag || w.tags.includes(tag)); },
+    storage: {
+      async get(k) { return data.get(k); },
+      async put(k, v) { data.set(k, v); },
+      async deleteAll() { data.clear(); },
+      async setAlarm(t) { ctx.alarmAt = t; },
+      async deleteAlarm() { ctx.alarmAt = null; },
+    },
+    data,
+  };
+  return ctx;
+}
+function srvSocket() {
+  return {
+    readyState: 1, out: [], closedWith: null, tags: [], _a: null,
+    send(s) { this.out.push(JSON.parse(s)); },
+    close(code) { this.readyState = 3; this.closedWith = code; },
+    serializeAttachment(a) { this._a = a; },
+    deserializeAttachment() { return this._a; },
+  };
+}
+const conn = (code, role, cid, extra = '') => parseConnect(`https://x.test/ws?sala=${code}&rol=${role}&cid=${cid}&sid=s-${cid}${extra}`);
+
+test('Sala: valida mensajes, limita tamaño y ritmo, y no guarda nada del chat', async () => {
+  const ctx = fakeCtx();
+  const sala = new SalaLogic(ctx);
+  const h = srvSocket(); const g = srvSocket();
+  await sala.connect(h, conn('ABCDE', 'host', 'hostid', '&nuevo=1'));
+  await sala.connect(g, conn('ABCDE', 'guest', 'guestid'));
+  g.out = [];
+  await sala.message(h, JSON.stringify({ t: 'm', s: 's-hostid', n: 1, d: { type: 'chat', text: 'hola' } }));
+  assert.equal(g.out.at(-1).d.text, 'hola');
+  await sala.message(h, '{no es json');
+  await sala.message(h, JSON.stringify({ t: 'm', s: 's-hostid', n: 2, d: { type: '<script>' } }));
+  await sala.message(h, JSON.stringify({ t: 'm', s: 's-otro', n: 3, d: { type: 'chat' } })); // suplantar
+  await sala.message(h, 'x'.repeat(LIMITS.maxBytes + 1));
+  assert.equal(g.out.length, 1);
+  // Ritmo: tras la ráfaga permitida se descartan
+  for (let i = 0; i < LIMITS.burst + 10; i++) {
+    await sala.message(h, JSON.stringify({ t: 'm', s: 's-hostid', n: 10 + i, d: { type: 'react', label: 'x' } }));
+  }
+  assert.ok(g.out.length <= LIMITS.burst + 2);
+  assert.ok(h.out.some((m) => m.t === 'warn' && m.code === 'rate'));
+  // Lo único guardado es la ficha de la sala
+  assert.deepEqual([...ctx.data.keys()], ['meta']);
+  assert.ok(!JSON.stringify([...ctx.data.values()]).includes('hola'));
+});
+
+test('Sala: tercera persona rechazada, sitio del invitado reservado un rato y salas abandonadas borradas', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const ctx = fakeCtx();
+  const sala = new SalaLogic(ctx);
+  const h = srvSocket(); const g = srvSocket(); const x = srvSocket();
+  await sala.connect(h, conn('ABCDE', 'host', 'hostid', '&nuevo=1'));
+  await sala.connect(g, conn('ABCDE', 'guest', 'guestid'));
+  await sala.connect(x, conn('ABCDE', 'guest', 'tercero'));
+  assert.equal(x.out[0].code, 'full');
+  // El invitado se va: su sitio se guarda 2 minutos
+  g.readyState = 3; await sala.close(g);
+  const x2 = srvSocket();
+  await sala.connect(x2, conn('ABCDE', 'guest', 'tercero'));
+  assert.equal(x2.out[0].code, 'full');
+  t.mock.timers.tick(LIMITS.guestGraceMs + 1);
+  const x3 = srvSocket();
+  await sala.connect(x3, conn('ABCDE', 'guest', 'tercero'));
+  assert.equal(x3.out[0].t, 'ok');
+  // Todos se van: la sala se borra pasado el tiempo
+  h.readyState = 3; await sala.close(h);
+  x3.readyState = 3; await sala.close(x3);
+  assert.ok(ctx.alarmAt);
+  t.mock.timers.tick(LIMITS.emptyRoomMs + 1);
+  await sala.alarm();
+  assert.equal(ctx.data.size, 0);
+  const late = srvSocket();
+  await sala.connect(late, conn('ABCDE', 'guest', 'guestid'));
+  assert.equal(late.out[0].code, 'notfound');
+});
+
+test('Sala: si el anfitrión no vuelve, se avisa al invitado y se borra la sala', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 5_000_000 });
+  const ctx = fakeCtx();
+  const sala = new SalaLogic(ctx);
+  const h = srvSocket(); const g = srvSocket();
+  await sala.connect(h, conn('QWERT', 'host', 'hostid', '&nuevo=1'));
+  await sala.connect(g, conn('QWERT', 'guest', 'guestid'));
+  h.readyState = 3; await sala.close(h);
+  assert.deepEqual(g.out.at(-1), { t: 'peer', on: false });
+  t.mock.timers.tick(LIMITS.hostAwayMs + 1);
+  await sala.alarm();
+  assert.equal(g.out.at(-1).code, 'hostgone');
+  assert.equal(ctx.data.size, 0);
+});
+
+test('Worker: solo acepta conexiones desde la propia web y parámetros válidos', () => {
+  const req = (origin) => ({ url: 'https://juegacontupareja.pau.workers.dev/ws?x', headers: { get: (k) => (k === 'Origin' ? origin : null) } });
+  assert.equal(isAllowedOrigin(req('https://juegacontupareja.pau.workers.dev')), true);
+  assert.equal(isAllowedOrigin(req('https://otra-web.com')), false);
+  assert.equal(isAllowedOrigin(req(null)), false);
+  assert.equal(parseConnect('https://a.b/ws?sala=AB<CD&rol=host&cid=abcd&sid=abcd').error, 'invalid');
+  assert.equal(parseConnect('https://a.b/ws?sala=ABCDE&rol=admin&cid=abcd&sid=abcd').error, 'invalid');
+  assert.equal(parseConnect('https://a.b/ws?sala=abcde&rol=guest&cid=abcd&sid=abcd').code, 'ABCDE');
 });
