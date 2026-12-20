@@ -10,6 +10,7 @@ import { normalizeCells, rotateCells, flipCells } from './games/nuestroPiso.js?v
 import { canAfford, hasEmptyBoardCell, totalTokens } from './games/ladronesManta.js?v=17';
 import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js?v=17';
 import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js?v=17';
+import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js?v=18';
 
 // ---- 1. Cita Sorpresa (Flow / Player 1) ----
 function maxSafeMoveSteps(s) {
@@ -595,6 +596,72 @@ export function pickGuerraRebajasAction(s) {
   return { type: 'place', handIndex: chosen.handIndex, nodeId: chosen.nodeId };
 }
 
+// ---- 7. Oro de los Andes (Jaipur — Perú) ----
+export function pickOroAndesAction(s) {
+  if (s.phase !== 'playing' || s.turn !== 1) return null;
+  const hand = s.hands[1];
+  const hTotal = andesHandCount(hand);
+
+  // 1. Sell any large batch (3+ cards) immediately for juicy bonus tokens!
+  let bestSell = null;
+  let bestSellScore = -1;
+  for (const k of ANDES_GOODS) {
+    const have = hand[k] || 0;
+    if (have < ANDES_META[k].minSell) continue;
+    const stack = s.tokens[k] || [];
+    if (!stack.length && have < 3) continue;
+    const topVal = stack.length ? stack[stack.length - 1] : 0;
+    const sc = have * 3.2 + (have >= 5 ? 12 : have === 4 ? 7 : have === 3 ? 3.5 : 0) + topVal * 0.6 + (ANDES_META[k].expensive ? 2 : 0);
+    if (sc > bestSellScore && (have >= 3 || hTotal >= 6 || (ANDES_META[k].expensive && have >= 2 && topVal >= 5))) {
+      bestSellScore = sc;
+      bestSell = { type: 'sell', goodType: k, count: have };
+    }
+  }
+  if (bestSell) return bestSell;
+
+  // 2. Take all Llamas if there are >= 2 in market (or hand is full)
+  const llamaIndices = s.market.map((c, i) => (c === 'llama' ? i : -1)).filter(i => i >= 0);
+  if (llamaIndices.length >= 2 || (llamaIndices.length >= 1 && hTotal >= 7)) {
+    return { type: 'takeLlamas' };
+  }
+
+  // 3. Take best single valuable card if hand has space
+  if (hTotal < 7) {
+    let bestIdx = -1;
+    let bestVal = -1;
+    s.market.forEach((type, idx) => {
+      if (type === 'llama') return;
+      const have = hand[type] || 0;
+      const stack = s.tokens[type] || [];
+      const top = stack.length ? stack[stack.length - 1] : 0;
+      const sc = top + have * 2.4 + (ANDES_META[type].expensive ? 2.5 : 0);
+      if (sc > bestVal) {
+        bestVal = sc;
+        bestIdx = idx;
+      }
+    });
+    if (bestIdx >= 0) return { type: 'takeOne', marketIndex: bestIdx };
+  }
+
+  // 4. Smart exchange using Llamas for valuable market goods
+  const marketGoods = s.market.map((t, i) => ({ t, i })).filter(x => x.t !== 'llama');
+  if (marketGoods.length >= 2 && s.llamas[1] >= 2) {
+    const pick = marketGoods.slice(0, Math.min(marketGoods.length, s.llamas[1], 3));
+    const marketIndices = pick.map(x => x.i);
+    if (andesValidExchange(s, 1, marketIndices, {}, pick.length)) {
+      return { type: 'exchange', marketIndices, giveGoods: {}, giveLlamas: pick.length };
+    }
+  }
+
+  // 5. Fallback: take Llamas or sell any valid stack
+  if (llamaIndices.length > 0) return { type: 'takeLlamas' };
+  for (const k of ANDES_GOODS) {
+    const have = hand[k] || 0;
+    if (have >= ANDES_META[k].minSell) return { type: 'sell', goodType: k, count: have };
+  }
+  return null;
+}
+
 export function pickBotAction(gameId, state) {
   if (gameId === 'citaSorpresa') return pickCitaSorpresaAction(state);
   if (gameId === 'ito') return pickItoBotAction(state);
@@ -602,5 +669,6 @@ export function pickBotAction(gameId, state) {
   if (gameId === 'ladronesManta') return pickLadronesAction(state);
   if (gameId === 'pulpos') return pickPulposAction(state);
   if (gameId === 'guerraRebajas') return pickGuerraRebajasAction(state);
+  if (gameId === 'oroAndes') return pickOroAndesAction(state);
   return null;
 }

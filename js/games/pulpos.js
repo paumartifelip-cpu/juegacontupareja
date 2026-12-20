@@ -13,7 +13,7 @@ function isLake(x, y) {
 
 export const PIECE_INFO = {
   '?': { rank: 0,  name: 'Pieza oculta', short: '?',  movable: false },
-  P:   { rank: 0,  name: 'Perla',        short: 'P',  movable: false, svgPearl: true },
+  P:   { rank: 0,  name: 'Perla',        short: 'P',  movable: false, img: 'assets/pulpo-perla.jpg' },
   B:   { rank: 0,  name: 'Bomba',        short: 'B',  movable: false, img: 'assets/pulpo-bomba.jpg' },
   1:   { rank: 1,  name: 'Espía',        short: '1',  movable: true },
   2:   { rank: 2,  name: 'Explorador',   short: '2',  movable: true },
@@ -409,9 +409,7 @@ export function renderGame(container, s, ctx) {
                 ${showFace
                   ? (info.img
                     ? `<img src="${info.img}" alt="${info.name}" class="pulpo-tok-img" />`
-                    : info.svgPearl
-                      ? pearlSvg
-                      : `<img src="assets/icon-pulpos.jpg" alt="${info.name}" class="pulpo-unit-img-10" /><span class="pulpo-rank-pill-10">${info.short}</span>`)
+                    : `<img src="assets/icon-pulpos.jpg" alt="${info.name}" class="pulpo-unit-img-10" /><span class="pulpo-rank-pill-10">${info.short}</span>`)
                   : `<span style="opacity:0.78;font-weight:800;">?</span>`}
               </button>`;
             }).join('')).join('')}

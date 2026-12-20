@@ -76,6 +76,24 @@ export function redactStateForPlayer(gameId, rawState, viewerIndex) {
         s.decks[1].map(() => 0),
       ];
     }
+  } else if (gameId === 'oroAndes') {
+    if (s.phase !== 'finished' && s.phase !== 'roundEnd') {
+      const hiddenHand = {};
+      let total = 0;
+      for (const [k, v] of Object.entries(s.hands[other] || {})) {
+        hiddenHand[k] = 0;
+        total += v || 0;
+      }
+      s.hands[other] = hiddenHand;
+      s.hiddenHandCounts = [0, 0];
+      s.hiddenHandCounts[other] = total;
+      s.deck = s.deck.map(() => '?');
+      for (const tier of [3, 4, 5]) {
+        if (Array.isArray(s.bonusStacks?.[tier])) {
+          s.bonusStacks[tier] = s.bonusStacks[tier].map(() => 0);
+        }
+      }
+    }
   }
 
   return s;

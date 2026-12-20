@@ -19,6 +19,7 @@ import * as np from '../js/games/nuestroPiso.js';
 import * as lm from '../js/games/ladronesManta.js';
 import * as pu from '../js/games/pulpos.js';
 import * as gr from '../js/games/guerraRebajas.js';
+import * as oa from '../js/games/oroAndes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -216,6 +217,13 @@ function runRedactionSuite() {
   assert(redGr1.hands[0].length === 3 && redGr1.hands[0].every(v => v === 0), 'Guest sees Host hand count but not card values');
   assert(redGr1.decks[1].every(v => v === 0), 'Guest cannot peek upcoming deck order');
   assert(gr.getLegalPlacements(redGr1, 1).length > 0, 'Guest legal placements work on redacted state');
+
+  // 6. Oro de los Andes (Jaipur)
+  const sOa = oa.createInitialState();
+  assert(sOa.market.filter(c => c === 'llama').length >= 3, 'Jaipur official setup starts with 3 Llamas in market');
+  const redOa1 = redactStateForPlayer('oroAndes', sOa, 1);
+  assert(oa.handCount(redOa1.hands[0]) === 0 && redOa1.hiddenHandCounts[0] === oa.handCount(sOa.hands[0]), 'Guest cannot see Host Oro de los Andes cards');
+  assert(redOa1.deck.every(c => c === '?'), 'Guest cannot peek Oro de los Andes deck');
 }
 
 // ============================================================================
@@ -570,6 +578,46 @@ function runGlobalTournament() {
     report.guerraRebajas = { games: GAMES_PER_TYPE, mapsTested: mapIds, finished, p0Wins, p1Wins, stuck };
   }
 
+  // 7. Oro de los Andes / Jaipur Perú (50 full best-of-3 matches)
+  {
+    let finished = 0, p0Wins = 0, p1Wins = 0, stuck = 0;
+    for (let g = 0; g < GAMES_PER_TYPE; g++) {
+      const names = pairNames(g);
+      let s = oa.createInitialState();
+      fuzzAll(oa, s);
+      let guard = 0;
+      while (s.phase !== 'finished' && guard++ < 450) {
+        if (guard % 18 === 1) smokeRenderBothClients('oroAndes', oa, s, names);
+        if (s.phase === 'roundEnd') {
+          s = oa.applyAction(s, { type: 'nextRound' }, 0).state;
+          continue;
+        }
+        if (s.turn === 1) {
+          const a = pickBotAction('oroAndes', s);
+          if (!a) { stuck++; break; }
+          s = oa.applyAction(s, a, 1).state;
+        } else {
+          const temp = {
+            ...s,
+            turn: 1,
+            hands: [s.hands[1], s.hands[0]],
+            llamas: [s.llamas[1], s.llamas[0]],
+            roundStats: [s.roundStats[1], s.roundStats[0]],
+          };
+          const a0 = pickBotAction('oroAndes', temp);
+          if (!a0) { stuck++; break; }
+          s = oa.applyAction(s, a0, 0).state;
+        }
+      }
+      smokeRenderBothClients('oroAndes', oa, s, names);
+      if (s.phase === 'finished') {
+        finished++;
+        if (s.winner === 0) p0Wins++; else p1Wins++;
+      } else stuck++;
+    }
+    report.oroAndes = { games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, stuck };
+  }
+
   return report;
 }
 
@@ -628,7 +676,7 @@ console.log('[OK] Suite C: Adversarial Fuzz & Official Rule-Edge Protections');
 const tournament = runGlobalTournament();
 const totalFinished = Object.values(tournament).reduce((a, r) => a + r.finished, 0);
 const totalStuck = Object.values(tournament).reduce((a, r) => a + r.stuck, 0);
-console.log(`[OK] Suite D: Global 50-Country Tournament (${totalFinished}/300 matches finished, ${totalStuck} deadlocks)`);
+console.log(`[OK] Suite D: Global 50-Country Tournament (${totalFinished}/350 matches finished, ${totalStuck} deadlocks)`);
 console.log(JSON.stringify(tournament, null, 2));
 
 const audit = runRepoAudit();

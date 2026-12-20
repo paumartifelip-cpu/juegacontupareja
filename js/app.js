@@ -1,13 +1,14 @@
-import { NetManager } from './net.js?v=17';
-import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=17';
-import { pickBotAction } from './bot.js?v=17';
-import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=17';
-import * as citaSorpresa from './games/citaSorpresa.js?v=17';
-import * as ito from './games/ito.js?v=17';
-import * as nuestroPiso from './games/nuestroPiso.js?v=17';
-import * as ladronesManta from './games/ladronesManta.js?v=17';
-import * as pulpos from './games/pulpos.js?v=17';
-import * as guerraRebajas from './games/guerraRebajas.js?v=17';
+import { NetManager } from './net.js?v=18';
+import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=18';
+import { pickBotAction } from './bot.js?v=18';
+import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=18';
+import * as citaSorpresa from './games/citaSorpresa.js?v=18';
+import * as ito from './games/ito.js?v=18';
+import * as nuestroPiso from './games/nuestroPiso.js?v=18';
+import * as ladronesManta from './games/ladronesManta.js?v=18';
+import * as pulpos from './games/pulpos.js?v=18';
+import * as guerraRebajas from './games/guerraRebajas.js?v=18';
+import * as oroAndes from './games/oroAndes.js?v=18';
 
 const GAMES = {
   citaSorpresa: {
@@ -63,11 +64,21 @@ const GAMES = {
   guerraRebajas: {
     id: 'guerraRebajas',
     mod: guerraRebajas,
-    icon: 'assets/icon-manta.jpg',
+    icon: 'assets/icon-rebajas.jpg',
     name: 'Guerra de Rebajas',
     short: 'Guerra de Rebajas',
     meta: 'Duelo · Conectar y rodear tiendas',
     color: '#d94f6d',
+    darkText: false,
+  },
+  oroAndes: {
+    id: 'oroAndes',
+    mod: oroAndes,
+    icon: 'assets/icon-andes.jpg',
+    name: 'Oro de los Andes',
+    short: 'Oro de los Andes',
+    meta: 'Duelo · Mercado peruano y Llamas',
+    color: '#e07a32',
     darkText: false,
   },
 };
@@ -132,7 +143,7 @@ const HOW_TO = {
     ],
   },
   pulpos: {
-    image: 'assets/icon-pulpos.jpg',
+    image: 'assets/guide-pulpos.jpg',
     goal: 'Coloca tus 40 piezas en secreto en el tablero 10x10 y captura la Perla oculta del rival.',
     steps: [
       { n: '1', title: 'Despliegue secreto de 40 piezas', body: 'Antes de empezar, intercambia tus pulpos libremente en tus 4 filas para esconder tu Perla detrás de tus 6 Bombas y tus rangos altos.' },
@@ -142,13 +153,23 @@ const HOW_TO = {
     ],
   },
   guerraRebajas: {
-    image: 'assets/guide-manta.jpg',
+    image: 'assets/guide-rebajas.jpg',
     goal: 'Conecta fichas desde tu entrada para rodear tiendas y conquistar la entrada rival.',
     steps: [
       { n: '1', title: 'Robar 2 fichas o desplegar 1', body: 'En tu turno eliges entre robar 2 fichas de tu reserva (máximo 6 en mano) o colocar 1 ficha en el mapa del centro comercial.' },
       { n: '2', title: 'Línea continua desde tu entrada', body: 'Debes colocar en casillas conectadas a tu entrada mediante un camino ininterrumpido de tus propias fichas (salvo la ficha 2, que entra en cualquier hueco vacío).' },
       { n: '3', title: 'Apilar y habilidades 1, 2 y 3', body: 'Puedes cubrir fichas propias o fichas rivales de menor fuerza. La ficha 1 roba +1 ficha, la 2 salta a cualquier hueco libre y la 3 retira una ficha rival menor adyacente.' },
       { n: '4', title: 'Medallas permanentes o Entrada rival', body: 'Si ocupas a la vez todos los puntos alrededor de una tienda, ganas sus medallas para siempre. Ganas al llegar a la meta de medallas del mapa o al entrar en la base rival.' },
+    ],
+  },
+  oroAndes: {
+    image: 'assets/guide-andes.jpg',
+    goal: 'Comercia mejor que tu pareja en el mercado secreto de Cusco para ganar 2 de 3 Sellos del Sol.',
+    steps: [
+      { n: '1', title: 'Elige 1 acción en tu turno', body: 'En cada turno puedes coger 1 mercancía, llevarte TODAS las Llamas del mercado, intercambiar 2 a 5 cartas o vender un lote de 1 solo tipo.' },
+      { n: '2', title: 'Límite de 7 cartas y poder de las Llamas', body: 'No puedes tener más de 7 mercancías en mano, pero las Llamas van aparte. Sirven para hacer intercambios grandes y quien tenga más al final gana +5 puntos.' },
+      { n: '3', title: 'Los 3 caros pagan más pero mínimo 2', body: 'Oro Inca, Esmeraldas y Plata solo se venden si juntas al menos 2 cartas. Las fichas de cada pila van bajando de valor conforme se venden.' },
+      { n: '4', title: 'Combos de 3, 4 o 5+ y Sellos del Sol', body: 'Al vender 3, 4 o 5+ cartas iguales ganas una ficha secreta de bonus extra. La ronda termina al vaciar 3 pilas o acabarse el mazo; gana quien consiga 2 Sellos del Sol.' },
     ],
   },
 };
@@ -368,6 +389,7 @@ function handleAction(action, explicitActor = null) {
       actor = state.gameState.phase === 'setup' ? (state.gameState.setupViewer ?? 0) : state.gameState.turn;
     }
     else if (state.currentGameId === 'guerraRebajas') actor = state.gameState.turn;
+    else if (state.currentGameId === 'oroAndes') actor = state.gameState.turn;
     else if (state.currentGameId === 'nuestroPiso') actor = state.gameState.pos[0] <= state.gameState.pos[1] ? 0 : 1;
     else if (state.currentGameId === 'ito') actor = state.gameState.localActivePlayer;
     else actor = 0;
