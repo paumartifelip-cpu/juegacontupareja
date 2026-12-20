@@ -153,10 +153,12 @@ function runRedactionSuite() {
   let sLm = lm.createInitialState();
   // Put an edredon at (0,0) to test official reservation + redaction
   sLm.board[0][0] = 'edredon';
+  sLm.turn = 0; // el primer jugador se sortea
   sLm = lm.applyAction(sLm, { type: 'reserveCard', x: 0, y: 0, tier: 2, index: 0 }, 0).state;
   assert(sLm.players[0].reserved.length === 1 && sLm.players[0].gems.edredon === 1, 'Official reserveCard granted 1 Edredon + 1 reserved card');
   const redLm1 = redactStateForPlayer('ladronesManta', sLm, 1);
   assert(redLm1.players[0].reserved[0].hidden === true && !redLm1.players[0].reserved[0].cost, 'Opponent reserved card details are hidden over wire');
+  assert([1, 2, 3].every(t => redLm1.decks[t].length === sLm.decks[t].length && redLm1.decks[t].every(c => c.hidden && !c.cost)), 'Face-down decks only show their size over wire');
 
   // 4. Pulpos (Stratego)
   let sPu = pu.createInitialState();

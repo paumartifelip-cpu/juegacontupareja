@@ -392,13 +392,13 @@ function updateChrome() {
       storeTopSub.textContent = GAMES[state.currentGameId].meta;
     } else if (state.tab === 'games') {
       storeTopTitle.textContent = 'Juegos';
-      storeTopSub.textContent = 'Los 8 juegos oficiales para dos';
+      storeTopSub.textContent = '8 juegos para dos y 2 en familia';
     } else if (state.tab === 'room') {
       storeTopTitle.textContent = 'Sala';
       storeTopSub.textContent = 'Juega online desde cualquier lugar';
     } else {
       storeTopTitle.textContent = 'Hoy';
-      storeTopSub.textContent = `Hola, ${state.myName} · 8 juegos listos`;
+      storeTopSub.textContent = `Hola, ${state.myName} · 10 juegos listos`;
     }
   }
 
@@ -447,7 +447,7 @@ function renderHome() {
     <div class="own-home-head">
       <div>
         <h1>¿A qué jugamos hoy?</h1>
-        <p>${escapeHtml(state.myName)} · 8 juegos oficiales para dos</p>
+        <p>${escapeHtml(state.myName)} · 8 juegos para dos y 2 en familia</p>
       </div>
       <div class="own-mode-pills">
         <button type="button" class="own-mp ${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'active' : ''}" id="hms-bot">vs Máquina</button>

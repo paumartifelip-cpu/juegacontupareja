@@ -59,6 +59,103 @@ test('Manta: no se aceptan niveles de carta inventados', () => {
   }
 });
 
+// Helpers para colocar la cama a mano
+const mantaBoard = (fill = null) => Array.from({ length: 5 }, () => Array(5).fill(fill));
+
+test('Manta: preparación oficial (25 fichas, pirámide 5/4/3, Ventaja para quien va segundo)', () => {
+  const s = manta.createInitialState();
+  assert.equal(s.board.flat().filter(Boolean).length, 25);
+  assert.equal(s.bag.length, 0);
+  assert.deepEqual([1, 2, 3].map(t => s.market[t].length), [5, 4, 3]);
+  assert.deepEqual([1, 2, 3].map(t => s.market[t].length + s.decks[t].length), [30, 24, 13]);
+  assert.equal(s.players[1 - s.turn].scrolls, 1);
+  assert.equal(s.players[s.turn].scrolls, 0);
+  assert.equal(s.scrollPool, 2);
+  assert.equal(s.royals.length, 4);
+});
+
+test('Manta: rellenar da Ventaja al rival y después ya no se usan Ventajas', () => {
+  let s = manta.createInitialState();
+  s.turn = 0;
+  s.players[0].scrolls = 1; s.players[1].scrolls = 0; s.scrollPool = 2;
+  s.bag.push(s.board[0][0]); s.board[0][0] = null;
+  s = manta.applyAction(s, { type: 'refill' }, 0).state;
+  assert.equal(s.players[1].scrolls, 1);
+  assert.equal(s.turn, 0, 'rellenar no gasta el turno');
+  const before = s.players[0].gems.red;
+  s.board[1][1] = 'red';
+  s = manta.applyAction(s, { type: 'useScroll', x: 1, y: 1 }, 0).state;
+  assert.equal(s.players[0].gems.red, before, 'Ventajas solo antes de rellenar');
+});
+
+test('Manta: 3 fichas iguales dan Ventaja al rival, quitándosela a quien las coge si no quedan libres', () => {
+  let s = manta.createInitialState();
+  s.turn = 0;
+  s.board = mantaBoard('white');
+  s.board[0] = ['red', 'red', 'red', 'blue', 'green'];
+  s.scrollPool = 0; s.players[0].scrolls = 3; s.players[1].scrolls = 0;
+  s = manta.applyAction(s, { type: 'takeGems', coords: [[0, 0], [1, 0], [2, 0]] }, 0).state;
+  assert.equal(s.players[0].gems.red, 3);
+  assert.equal(s.players[1].scrolls, 1);
+  assert.equal(s.players[0].scrolls, 2);
+  assert.equal(s.turn, 1);
+});
+
+test('Manta: no se cogen fichas con un hueco o un Edredón en medio', () => {
+  const s = manta.createInitialState();
+  s.turn = 0;
+  s.board = mantaBoard('white');
+  s.board[0] = ['red', null, 'red', 'edredon', 'red'];
+  for (const coords of [[[0, 0], [1, 0], [2, 0]], [[2, 0], [3, 0], [4, 0]], [[0, 0], [2, 0]]]) {
+    const after = manta.applyAction(s, { type: 'takeGems', coords }, 0).state;
+    assert.equal(after.turn, 0);
+    assert.equal(after.players[0].gems.red, 0);
+  }
+});
+
+test('Manta: con más de 10 fichas hay que devolver antes de pasar el turno', () => {
+  let s = manta.createInitialState();
+  s.turn = 0;
+  s.board = mantaBoard('white');
+  s.players[0].gems = { red: 3, blue: 3, green: 3, white: 0, black: 0, calor: 0, edredon: 0 };
+  s = manta.applyAction(s, { type: 'takeGems', coords: [[0, 0], [1, 0]] }, 0).state;
+  assert.equal(s.turn, 0);
+  assert.equal(s.queue[0].kind, 'discard');
+  s = manta.applyAction(s, { type: 'discard', token: 'red' }, 0).state;
+  assert.equal(manta.totalTokens(s.players[0]), 10);
+  assert.equal(s.turn, 1);
+});
+
+test('Manta: con 3 coronas se elige una Carta Real y se aplica su efecto', () => {
+  let s = manta.createInitialState();
+  s.turn = 0;
+  s.players[0].crowns = 2;
+  s.players[0].gems = { red: 5, blue: 5, green: 5, white: 5, black: 5, calor: 0, edredon: 0 };
+  s.market[1][0] = { id: 999, tier: 1, color: 'red', bonusN: 1, name: 'Pie fuera', pts: 0, crowns: 1, ability: null, cost: { blue: 1 } };
+  s = manta.applyAction(s, { type: 'buyCard', tier: 1, index: 0 }, 0).state;
+  assert.equal(s.queue[0].kind, 'royal');
+  assert.equal(s.turn, 0);
+  s = manta.applyAction(s, { type: 'pickRoyal', id: 'n3' }, 0).state; // 2 puntos + turno extra
+  assert.equal(s.players[0].pts, 2);
+  assert.equal(s.turn, 0, 'turno extra');
+  assert.equal(s.royals.length, 3);
+});
+
+test('Manta: la carta comodín necesita otra carta de color y copia el color elegido', () => {
+  let s = manta.createInitialState();
+  s.turn = 0;
+  s.players[0].gems = { red: 2, blue: 0, green: 0, white: 0, black: 0, calor: 0, edredon: 0 };
+  s.market[1][0] = { id: 998, tier: 1, color: 'joker', bonusN: 1, name: 'Pie fuera', pts: 1, crowns: 0, ability: null, cost: { red: 1 } };
+  assert.equal(manta.canBuy(s.players[0], s.market[1][0]), false);
+  s.players[0].bonus.blue = 1; s.players[0].bonus.green = 1;
+  s = manta.applyAction(s, { type: 'buyCard', tier: 1, index: 0 }, 0).state;
+  assert.equal(s.queue[0].kind, 'joker');
+  s = manta.applyAction(s, { type: 'pickColor', color: 'green' }, 0).state;
+  assert.equal(s.players[0].bonus.green, 2);
+  assert.equal(s.players[0].colorPts.green, 1);
+  assert.equal(s.turn, 1);
+});
+
 test('Rebajas: la partida acaba si tras robar el rival no puede jugar', () => {
   const s = rebajas.createInitialState();
   s.hands = [[1], []];

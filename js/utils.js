@@ -59,6 +59,12 @@ export function redactStateForPlayer(gameId, rawState, viewerIndex) {
       );
     }
   } else if (gameId === 'ladronesManta') {
+    // Los montones boca abajo: solo se sabe cuántas cartas quedan.
+    if (s.decks && typeof s.decks === 'object') {
+      for (const tier of [1, 2, 3]) {
+        if (Array.isArray(s.decks[tier])) s.decks[tier] = s.decks[tier].map(() => ({ tier, hidden: true }));
+      }
+    }
     if (s.status !== 'finished' && Array.isArray(s.players?.[other]?.reserved)) {
       s.players[other].reserved = s.players[other].reserved.map((c) => ({
         id: c.id,

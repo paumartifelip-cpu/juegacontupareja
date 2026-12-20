@@ -8,6 +8,8 @@ import * as pulpos from './games/pulpos.js';
 import * as guerraRebajas from './games/guerraRebajas.js';
 import * as oroAndes from './games/oroAndes.js';
 import * as fugaCarcel from './games/fugaCarcel.js';
+import * as sobremesa from './games/sobremesa.js';
+import * as quienEsMas from './games/quienEsMas.js';
 
 export const GAMES = {
   oroAndes: {
@@ -130,6 +132,36 @@ export const GAMES = {
     btnBg: '#3f4a5c',
     darkText: false,
   },
+  sobremesa: {
+    id: 'sobremesa',
+    mod: sobremesa,
+    cover: 'assets/cover-sobremesa.jpg',
+    icon: 'assets/icon-sobremesa.jpg',
+    guide: 'assets/icon-sobremesa.jpg',
+    name: 'Sobremesa',
+    short: 'Sobremesa',
+    kind: 'En familia',
+    meta: 'Preguntas para toda la mesa',
+    color: '#a8283c',
+    grad: 'linear-gradient(155deg, #c8455a 0%, #a8283c 100%)',
+    btnBg: '#a8283c',
+    darkText: false,
+  },
+  quienEsMas: {
+    id: 'quienEsMas',
+    mod: quienEsMas,
+    cover: 'assets/cover-quienEsMas.jpg',
+    icon: 'assets/icon-quienEsMas.jpg',
+    guide: 'assets/icon-quienEsMas.jpg',
+    name: '¿Quién es más probable?',
+    short: '¿Quién es más probable?',
+    kind: 'En familia',
+    meta: 'A la de tres, todos señalan',
+    color: '#1f8a7a',
+    grad: 'linear-gradient(155deg, #34a594 0%, #1f8a7a 100%)',
+    btnBg: '#1f8a7a',
+    darkText: false,
+  },
 };
 
 export const HOW_TO = {
@@ -193,13 +225,23 @@ export const HOW_TO = {
   },
   ladronesManta: {
     image: 'assets/guide-manta.jpg',
-    goal: 'Coge fichas en línea en la cama 5x5, compra jugadas nocturnas y alcanza una de las 3 victorias oficiales.',
+    goal: 'Coge fichas de la cama y úsalas para comprar cartas. Gana quien llegue antes a 20 puntos, a 10 coronas o a 10 puntos con cartas de un mismo color.',
+    turn: {
+      title: 'Tu turno, en tres pasos',
+      items: [
+        'Si quieres: gasta Ventajas. Cada una te da 1 ficha de la cama (que no sea Edredón).',
+        'Si quieres: rellena la cama con las fichas de la bolsa. Pero entonces tu rival gana 1 Ventaja.',
+        'Obligatorio, elige una: coger fichas, guardar una carta o comprar una carta.',
+      ],
+    },
     steps: [
-      { n: '1', title: 'Hasta 3 fichas seguidas en línea', body: 'Coge 1, 2 o 3 fichas adyacentes en horizontal, vertical o diagonal (sin Edredones). Si coges 3 iguales o 2 de Calor, el rival gana 1 Ventaja.' },
-      { n: '2', title: 'Reserva con Edredón comodín', body: 'Si seleccionas 1 Edredón amarillo en el tablero, puedes cogerlo reservando 1 carta del mercado (máximo 3 reservadas). El Edredón vale por cualquier color.' },
-      { n: '3', title: 'Descuentos, habilidades y Cartas Reales', body: 'Cada carta comprada da descuento permanente, puntos, habilidades (turno extra, ventaja o robo) y coronas. Con 3 y 6 coronas ganas una Carta Real.' },
-      { n: '4', title: 'Tres condiciones de victoria inmediata', body: 'Ganas al instante si consigues 20 puntos totales, 10 coronas o 10 puntos acumulados en un mismo color.' },
+      { n: '1', title: 'Coger fichas', body: 'Coge 1, 2 o 3 fichas seguidas en línea recta, sin huecos ni Edredones en medio. Si coges 3 del mismo color o 2 de Calor, tu rival gana 1 Ventaja.' },
+      { n: '2', title: 'Guardar una carta', body: 'Coge 1 Edredón y guarda una carta de la mesa, o la de arriba de un montón sin verla. Puedes tener 3 guardadas. El Edredón vale por la ficha que quieras.' },
+      { n: '3', title: 'Comprar una carta', body: 'Paga con tus fichas lo que pide la carta (de la mesa o de las guardadas). Cada carta te hace un descuento fijo de su color para siempre, y algunas tienen un efecto: turno extra, robar una ficha, coger una ficha…' },
+      { n: '4', title: 'Coronas y Cartas Reales', body: 'Algunas cartas tienen coronas. Al llegar a 3 y a 6 coronas eliges una Carta Real, que da puntos y a veces un efecto.' },
+      { n: '5', title: 'Máximo 10 fichas', body: 'Durante tu turno puedes pasarte, pero al acabarlo devuelves a la bolsa las que sobren de 10.' },
     ],
+    win: 'Al terminar tu turno ganas si tienes 20 puntos, o 10 coronas, o 10 puntos sumando solo cartas de un mismo color.',
   },
   pulpos: {
     image: 'assets/guide-pulpos.jpg',
@@ -273,5 +315,43 @@ export const HOW_TO = {
       { n: '3', title: 'Saltar a tu pareja', body: 'Si estás justo delante de su ficha, puedes saltar por encima y caer detrás. Si detrás hay un barrote o el borde, puedes caer a uno de sus lados.' },
     ],
     win: 'Gana quien pise primero cualquier casilla de la fila del otro lado: arriba si llevas el naranja, abajo si llevas el azul.',
+  },
+  sobremesa: {
+    image: 'assets/icon-sobremesa.jpg',
+    goal: 'Un juego de preguntas para alargar la sobremesa en familia. No hay ganadores: se trata de reírse, recordar y decirse cosas bonitas. De 2 a 16 personas, pasando el móvil.',
+    turn: {
+      title: 'Cuando te toca',
+      items: [
+        'El móvil dice a quién le toca. Esa persona pulsa «Sacar carta» y la lee en voz alta.',
+        'Responde (o hace lo que pide la carta) y pasa el móvil a quien tiene al lado.',
+        'Si una pregunta no apetece, «Otra pregunta». Pasar siempre está permitido.',
+      ],
+    },
+    steps: [
+      { n: '1', title: 'Tres niveles', body: 'Calentar (para reírse), Recordar (la infancia y la familia) y Agradecer (lo que importa). Cuando todos han jugado, la app pregunta si subís de nivel. Decide la mesa.' },
+      { n: '2', title: 'Cinco tipos de carta', body: 'Preguntas para ti, preguntas sobre alguien de la mesa, «¿quién de la mesa…?» (todos señalan a la vez), rondas en las que responden todos, y comodines que se hacen en vez de responder.' },
+      { n: '3', title: 'Elige la noche', body: 'Navidad, Nochevieja o cualquier día: cada noche tiene sus propias cartas. Si hay niños, se quitan las preguntas delicadas.' },
+      { n: '4', title: 'Sin repetir', body: 'Las cartas que ya salieron no vuelven a salir en las próximas partidas hasta que se acaba el montón.' },
+    ],
+    win: 'Carta final: la app sortea a quién le escribe cada uno una nota en papel. Se doblan y se leen más tarde, por ejemplo después de las campanadas.',
+  },
+  quienEsMas: {
+    image: 'assets/icon-quienEsMas.jpg',
+    goal: 'Se lee una pregunta, por ejemplo «¿quién es más probable que se coma el turrón a escondidas?», y a la de tres todos señalan a alguien. De 3 a 16 personas.',
+    turn: {
+      title: 'Cada pregunta',
+      items: [
+        'Quien indica el móvil lee la pregunta en voz alta.',
+        'Se cuenta «1, 2, 3» y todos señalan a la vez a la persona que creen.',
+        'Se marca en el móvil quién ha sido más señalado (si hay empate, se marcan todos).',
+        'Esa persona tiene 10 segundos para defenderse. Después la mesa decide: ¿culpable o inocente?',
+      ],
+    },
+    steps: [
+      { n: '1', title: 'Puntos', body: 'Cada vez que la mesa te declara culpable, sumas 1 punto. Si te declaran inocente, te libras.' },
+      { n: '2', title: 'Cartas sorpresa', body: 'A veces una pregunta trae una sorpresa: señalar con los ojos cerrados, con el codo, valer el doble, defenderte con abogado…' },
+      { n: '3', title: 'Elige la noche', body: 'Navidad, Nochevieja o cualquier día: cada noche tiene sus propias preguntas. Las que ya salieron no se repiten en las próximas partidas.' },
+    ],
+    win: 'Al acabar las preguntas, quien tenga más puntos se lleva la corona de la noche. Y quien menos, el «expediente limpio».',
   },
 };

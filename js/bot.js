@@ -7,7 +7,7 @@ import {
   mustPlayMandatoryOnly,
 } from './games/citaSorpresa.js';
 import { normalizeCells, rotateCells, flipCells, getActor as getPisoActor } from './games/nuestroPiso.js';
-import { canAfford, hasEmptyBoardCell, totalTokens } from './games/ladronesManta.js';
+import { canBuy, hasEmptyBoardCell, totalTokens } from './games/ladronesManta.js';
 import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js';
 import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js';
 import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js';
@@ -393,110 +393,142 @@ export function pickNuestroPisoAction(s) {
   return { type: 'pass' };
 }
 
-// ---- 4. Ladrones de Manta (Splendor Duel) ----
+// ---- 4. Ladrones de Manta (reglas de Splendor Duel) ----
+const MANTA_COLORS = ['red', 'blue', 'green', 'white', 'black'];
+
+// Cuánto le falta de cada ficha para las cartas que tiene a la vista.
+function mantaNeeds(s, me) {
+  const needed = {};
+  const cards = [...[1, 2, 3].flatMap(t => s.market[t].filter(Boolean)), ...(me.reserved || []).filter(c => !c.hidden)];
+  for (const c of cards) {
+    for (const [col, amt] of Object.entries(c.cost)) {
+      const disc = col === 'calor' ? 0 : (me.bonus[col] || 0);
+      const deficit = Math.max(0, amt - disc - (me.gems[col] || 0));
+      if (deficit > 0) needed[col] = (needed[col] || 0) + (4 - c.tier) + c.pts * 0.5;
+    }
+  }
+  return needed;
+}
+
+const mantaCardScore = (c) => c.pts * 4 + c.crowns * 3.5 + (c.ability ? 2 : 0) + (c.bonusN || 1) * 1.5 + c.tier;
+
 export function pickLadronesAction(s) {
   if (s.status !== 'playing' || s.turn !== 1) return null;
   const me = s.players[1];
+  const rival = s.players[0];
+  const needed = mantaNeeds(s, me);
+  const step = Array.isArray(s.queue) ? s.queue[0] : null;
 
-  // 1. Buy affordable reserved card
-  if (Array.isArray(me.reserved)) {
-    for (let i = 0; i < me.reserved.length; i++) {
-      if (canAfford(me, me.reserved[i])) {
-        return { type: 'buyReserved', index: i };
+  // Elecciones pendientes
+  if (step) {
+    if (step.kind === 'joker') {
+      const opts = MANTA_COLORS.filter(c => me.bonus[c] > 0);
+      opts.sort((a, b) => me.colorPts[b] - me.colorPts[a]);
+      return { type: 'pickColor', color: opts[0] };
+    }
+    if (step.kind === 'token') {
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+        if (s.board[y][x] === step.color) return { type: 'pickToken', x, y };
       }
     }
+    if (step.kind === 'steal') {
+      const opts = Object.keys(rival.gems).filter(k => k !== 'edredon' && rival.gems[k] > 0);
+      opts.sort((a, b) => (needed[b] || 0) - (needed[a] || 0));
+      return { type: 'steal', token: opts[0] };
+    }
+    if (step.kind === 'royal') {
+      const best = [...s.royals].sort((a, b) => b.pts - a.pts)[0];
+      return { type: 'pickRoyal', id: best.id };
+    }
+    if (step.kind === 'discard') {
+      const opts = Object.keys(me.gems).filter(k => me.gems[k] > 0);
+      const keep = (k) => (k === 'edredon' ? 99 : k === 'calor' ? 5 : 0) + (needed[k] || 0) - me.gems[k];
+      opts.sort((a, b) => keep(a) - keep(b));
+      return { type: 'discard', token: opts[0] };
+    }
+    return null;
   }
 
-  // 2. Buy best affordable market card
+  // 1. Comprar lo mejor que pueda pagar (guardadas o pirámide)
   let bestBuy = null;
   let bestBuyScore = -1;
+  (me.reserved || []).forEach((c, i) => {
+    if (!canBuy(me, c)) return;
+    const sc = mantaCardScore(c) + 1;
+    if (sc > bestBuyScore) { bestBuyScore = sc; bestBuy = { type: 'buyReserved', index: i }; }
+  });
   for (const tier of [3, 2, 1]) {
-    for (let i = 0; i < s.market[tier].length; i++) {
-      const c = s.market[tier][i];
-      if (!canAfford(me, c)) continue;
-      const sc = c.pts * 4 + c.crowns * 3.5 + (c.ability ? 2.5 : 0) + tier;
-      if (sc > bestBuyScore) {
-        bestBuyScore = sc;
-        bestBuy = { type: 'buyCard', tier, index: i };
-      }
-    }
+    s.market[tier].forEach((c, i) => {
+      if (!c || !canBuy(me, c)) return;
+      const sc = mantaCardScore(c);
+      if (sc > bestBuyScore) { bestBuyScore = sc; bestBuy = { type: 'buyCard', tier, index: i }; }
+    });
   }
   if (bestBuy) return bestBuy;
 
   const room = 10 - totalTokens(me);
 
-  // 3. Spend a Scroll (free action!) if we have room and there is a useful non-edredon token
-  if (me.scrolls > 0 && room >= 2) {
-    for (let y = 0; y < 5; y++) {
-      for (let x = 0; x < 5; x++) {
-        const g = s.board[y][x];
-        if (g && g !== 'edredon') {
-          return { type: 'useScroll', x, y };
+  // 2. Ventaja (opcional, antes de rellenar): coger una ficha que haga falta
+  if (me.scrolls > 0 && !s.usedRefill && room >= 2) {
+    let pick = null, pickVal = 0;
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+      const g = s.board[y][x];
+      if (!g || g === 'edredon') continue;
+      const v = (needed[g] || 0) + (g === 'calor' ? 2 : 0);
+      if (v > pickVal) { pickVal = v; pick = { type: 'useScroll', x, y }; }
+    }
+    if (pick && pickVal >= 3) return pick;
+  }
+
+  // 3. Mejor línea de hasta 3 fichas
+  const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  let bestLine = null;
+  let bestLineScore = -999;
+  const maxLen = Math.max(1, Math.min(3, room));
+  for (let y = 0; y < 5; y++) {
+    for (let x = 0; x < 5; x++) {
+      const g = s.board[y][x];
+      if (!g || g === 'edredon') continue;
+      for (const [dx, dy] of dirs) {
+        const line = [];
+        for (let k = 0; k < maxLen; k++) {
+          const nx = x + dx * k, ny = y + dy * k;
+          const ng = s.board[ny]?.[nx];
+          if (!ng || ng === 'edredon') break;
+          line.push([nx, ny]);
+          const toks = line.map(([lx, ly]) => s.board[ly][lx]);
+          const gift = (toks.length === 3 && toks.every(t => t === toks[0])) || toks.filter(t => t === 'calor').length === 2;
+          const val = toks.length * 3 + toks.reduce((sum, t) => sum + Math.min(needed[t] || 0.5, 6), 0) - (gift ? 3 : 0);
+          if (val > bestLineScore) { bestLineScore = val; bestLine = [...line]; }
         }
       }
     }
   }
 
-  // 4. Take best straight line of up to 3 tokens
-  if (room > 0) {
-    const needed = {};
-    for (const tier of [1, 2, 3]) {
-      for (const c of s.market[tier]) {
-        for (const [col, amt] of Object.entries(c.cost)) {
-          const disc = col === 'calor' ? 0 : (me.bonus[col] || 0);
-          const deficit = Math.max(0, amt - disc - (me.gems[col] || 0));
-          if (deficit > 0) needed[col] = (needed[col] || 0) + (4 - tier);
-        }
-      }
-    }
-
-    const dirs = [[1,0],[0,1],[1,1],[1,-1]];
-    let bestLine = null;
-    let bestLineScore = -999;
-    for (let y = 0; y < 5; y++) {
-      for (let x = 0; x < 5; x++) {
-        const g = s.board[y][x];
-        if (!g || g === 'edredon') continue;
-        for (const [dx, dy] of dirs) {
-          const line = [];
-          for (let k = 0; k < Math.min(3, room); k++) {
-            const nx = x + dx * k, ny = y + dy * k;
-            const ng = s.board[ny]?.[nx];
-            if (!ng || ng === 'edredon') break;
-            line.push([nx, ny]);
-            const toks = line.map(([lx, ly]) => s.board[ly][lx]);
-            const penalty = (toks.length === 3 && toks[0] === toks[1] && toks[1] === toks[2]) ? -1.5 : 0;
-            const val = toks.length * 4 + toks.reduce((sum, t) => sum + (needed[t] || 0.5), 0) + penalty;
-            if (val > bestLineScore) {
-              bestLineScore = val;
-              bestLine = [...line];
-            }
-          }
-        }
-      }
-    }
-
-    // Refill first if board is super sparse (< 4 non-edredon tokens) and bag has plenty
-    if ((!bestLine || bestLine.length === 1) && s.bag.length >= 6 && hasEmptyBoardCell(s.board)) {
-      return { type: 'refill' };
-    }
-    if (bestLine) return { type: 'takeGems', coords: bestLine };
-
-    // 5. If only Edredón wildcards remain (or we want a wildcard), reserve a Tier 2/3 card!
-    if ((me.reserved?.length || 0) < 3) {
-      for (let y = 0; y < 5; y++) {
-        for (let x = 0; x < 5; x++) {
-          if (s.board[y][x] === 'edredon') {
-            const tier = s.market[2].length ? 2 : 1;
-            return { type: 'reserveCard', x, y, tier, index: 0 };
-          }
-        }
-      }
-    }
+  // 4. Guardar una carta buena con un Edredón si no hay buena línea o va justo de sitio
+  const goldCell = (() => {
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if (s.board[y][x] === 'edredon') return [x, y];
+    return null;
+  })();
+  if (goldCell && (me.reserved?.length || 0) < 3 && (!bestLine || bestLine.length === 1 || room <= 2)) {
+    let target = null, tv = -1;
+    for (const tier of [3, 2, 1]) s.market[tier].forEach((c, i) => {
+      if (!c) return;
+      const v = mantaCardScore(c);
+      if (v > tv) { tv = v; target = { tier, index: i }; }
+    });
+    if (target) return { type: 'reserveCard', x: goldCell[0], y: goldCell[1], ...target };
   }
 
-  if (s.bag.length > 0 && hasEmptyBoardCell(s.board) && room > 0) {
+  // Rellenar si la cama está muy vacía (opcional, el rival gana 1 Ventaja)
+  if ((!bestLine || bestLine.length === 1) && s.bag.length >= 6 && hasEmptyBoardCell(s.board)) {
     return { type: 'refill' };
+  }
+  if (bestLine) return { type: 'takeGems', coords: bestLine };
+
+  if (s.bag.length > 0 && hasEmptyBoardCell(s.board)) return { type: 'refill' };
+  if (goldCell && (me.reserved?.length || 0) < 3) {
+    for (const tier of [1, 2, 3]) if (s.decks?.[tier]?.length) return { type: 'reserveCard', x: goldCell[0], y: goldCell[1], deck: tier };
   }
   return { type: 'passTurn' };
 }
