@@ -1,17 +1,18 @@
 // Ladrones de Manta — Reglas oficiales completas de Splendor Duel (cero emojis)
 // Meta: 20 puntos, 10 coronas o 10 puntos en un mismo color.
 // Incluye: Reserva de cartas con Edredón comodín (máx 3), 3 Ventajas (Pergaminos), 4 Cartas Reales (a 3 y 6 coronas) y habilidades.
-import { escapeHtml, uid } from '../utils.js?v=17';
+import { playerSign, restartButton, endCard, mesaButton, linkButton } from '../mesa.js';
+import { escapeHtml, uid, slug } from '../utils.js';
 
 const COLORS = ['red', 'blue', 'green', 'white', 'black'];
 const TOKEN_META = {
-  red:     { label: 'Esquina',  bg: '#cb5f2f', text: '#fff' },
-  blue:    { label: 'Almohada', bg: '#2748a8', text: '#fff' },
-  green:   { label: 'Calcetín', bg: '#45a957', text: '#fff' },
-  white:   { label: 'Sábana',   bg: '#e7e8ee', text: '#1b1f2a' },
-  black:   { label: 'Pijama',   bg: '#2b2d3c', text: '#fff' },
-  calor:   { label: 'Calor',    bg: '#ee6d5c', text: '#fff' },
-  edredon: { label: 'Edredón',  bg: '#f4d150', text: '#1b1f2a' },
+  red:     { label: 'Esquina',  bg: '#b98063', text: '#fff' },
+  blue:    { label: 'Almohada', bg: '#6680a8', text: '#fff' },
+  green:   { label: 'Calcetín', bg: '#7d9c80', text: '#fff' },
+  white:   { label: 'Sábana',   bg: '#d8d5cd', text: '#1b1f2a' },
+  black:   { label: 'Pijama',   bg: '#545a72', text: '#fff' },
+  calor:   { label: 'Calor',    bg: '#bd7f78', text: '#fff' },
+  edredon: { label: 'Edredón',  bg: '#d8bd78', text: '#1b1f2a' },
 };
 
 const NOBLES_TEMPLATE = [
@@ -262,6 +263,11 @@ function completeCardPurchase(s, actorIndex, card) {
   return { state: s, sound: 'place' };
 }
 
+const marketCard = (s, tier, index) =>
+  [1, 2, 3].includes(tier) && Number.isInteger(index) ? s.market[tier][index] : undefined;
+
+export const getActor = (s) => s.turn;
+
 export function applyAction(prev, action, actorIndex) {
   const s = structuredClone(prev);
 
@@ -314,7 +320,7 @@ export function applyAction(prev, action, actorIndex) {
     if (p.reserved.length >= 3) return { state: s, toast: 'Máximo 3 cartas reservadas.' };
     if (totalTokens(p) >= 10) return { state: s, toast: 'Máximo 10 fichas en mano.' };
     if (s.board[y]?.[x] !== 'edredon') return { state: s };
-    const card = s.market[tier]?.[index];
+    const card = marketCard(s, tier, index);
     if (!card) return { state: s };
 
     s.board[y][x] = null;
@@ -358,7 +364,7 @@ export function applyAction(prev, action, actorIndex) {
 
   if (action.type === 'buyCard') {
     const { tier, index } = action;
-    const card = s.market[tier]?.[index];
+    const card = marketCard(s, tier, index);
     if (!card || !canAfford(p, card)) return { state: s };
     s.market[tier][index] = makeCard(tier, s.nextCardId++);
     return completeCardPurchase(s, actorIndex, card);
@@ -377,6 +383,8 @@ export function applyAction(prev, action, actorIndex) {
 
 let uiSelected = [];
 let lastGameUid = null;
+
+const tokenArt = (g) => `assets/arte/manta/ficha-${g}.webp`;
 
 export function renderGame(container, s, ctx) {
   if (s.uid && s.uid !== lastGameUid) {
@@ -401,156 +409,58 @@ export function renderGame(container, s, ctx) {
   const canReserveMode = selectedSingleEdredon && me.reserved.length < 3 && totalTokens(me) < 10;
   const canRefill = canAct && s.bag.length > 0 && hasEmptyBoardCell(s.board);
 
-  const renderPlayer = (pIdx) => {
-    const pl = s.players[pIdx];
-    const isActive = pIdx === active && s.status === 'playing';
-    const isViewer = pIdx === viewer;
-    return `
-      <div class="panel" style="padding:14px 16px;${isActive ? 'border:2px solid var(--ink);' : ''}">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-          <strong style="font-size:0.98rem;">${escapeHtml(names[pIdx])}</strong>
-          <div style="display:flex;gap:10px;font-size:0.78rem;font-weight:800;">
-            <span>${pl.pts}/20 pts</span>
-            <span style="color:#9a6e04;">${pl.crowns}/10 cor</span>
-            <span style="color:var(--cobalt);">${pl.scrolls} vent</span>
-          </div>
-        </div>
-        <div class="gem-counts">
-          ${Object.keys(TOKEN_META).map(g => {
-            const have = pl.gems[g] || 0;
-            const bonus = pl.bonus[g] || 0;
-            if (!have && !bonus) return '';
-            const m = TOKEN_META[g];
-            return `<span class="gem-count-pill">
-              <span style="width:10px;height:10px;border-radius:50%;background:${m.bg};display:inline-block;"></span>
-              ${m.label}: ${have}${bonus ? ` (+${bonus})` : ''}
-            </span>`;
-          }).join('') || `<span style="font-size:0.8rem;color:var(--muted);">Sin fichas todavía</span>`}
-        </div>
-        ${pl.reserved?.length ? `
-          <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-            <span style="font-size:0.72rem;font-weight:800;color:var(--muted);">Reservadas (${pl.reserved.length}/3):</span>
-            ${pl.reserved.map((rc, ri) => {
-              if (rc.hidden || !isViewer) {
-                return `<span class="badge">Nivel ${rc.tier} oculta</span>`;
-              }
-              const okBuy = canAct && pIdx === active && canAfford(pl, rc);
-              return `<button type="button" class="mini-btn" style="${okBuy ? 'border-color:var(--cobalt);background:#e8eefc;' : ''}"
-                data-buy-res="${ri}" ${okBuy ? '' : 'disabled'}
-                title="${Object.entries(rc.cost).map(([c, a]) => `${a} ${TOKEN_META[c].label}`).join(', ')}">
-                ${escapeHtml(rc.name)} (${rc.pts}pt${rc.crowns ? `/${rc.crowns}c` : ''})
-              </button>`;
-            }).join('')}
-          </div>
-        ` : ''}
-      </div>
-    `;
-  };
+  const playing = s.status === 'playing';
+  const mine = s.players[viewer];
+  const renderCard = (card, attrs, cls) => `
+    <button type="button" class="mt-card ${cls}" style="--card:${TOKEN_META[card.color].bg};" ${attrs}
+      title="${escapeHtml(card.name)}: te da ${TOKEN_META[card.color].label}${card.ability ? ` · ${ABILITY_LABEL[card.ability]}` : ''}">
+      <img class="art" src="assets/arte/manta/${slug(card.name)}.webp" alt="${escapeHtml(card.name)}" />
+      <img class="gives" src="${tokenArt(card.color)}" alt="Da ${TOKEN_META[card.color].label}" />
+      <b>${card.pts || ''}${card.crowns ? '<i class="crown"></i>'.repeat(card.crowns) : ''}</b>
+      ${card.ability ? `<small>${ABILITY_LABEL[card.ability]}</small>` : ''}
+      <span>${Object.entries(card.cost).map(([c, n]) => `${n}<img src="${tokenArt(c)}" alt="${TOKEN_META[c].label}" />`).join('')}</span>
+    </button>`;
 
   container.innerHTML = `
-    <div class="game-shell">
-      <div class="game-header">
-        <div class="game-status-line">${escapeHtml(s.lastLog)}</div>
-        <div class="player-chips">
-          <span class="badge time">Reales restantes: ${s.nobles.length}</span>
-          <button type="button" class="ghost-btn" id="btn-restart-manta">Reiniciar</button>
-        </div>
+    <div class="mesa">
+      ${restartButton('btn-restart-manta')}
+      ${[viewer, 1 - viewer].map((p, i) => playerSign(`mt-sign p${p} ${i ? 'is-rival' : 'is-me'}`, names[p], s.players[p].pts, playing && p === active,
+        `<i class="crown" title="Coronas: ganas con 10"></i><b>${s.players[p].crowns}</b>${s.players[p].scrolls ? `<i class="scroll" title="Ventajas"></i><b>${s.players[p].scrolls}</b>` : ''}`)).join('')}
+      <p class="mesa-hint mt-hint">${!canAct ? (playing ? `Juega ${escapeHtml(names[active])}` : '') : canReserveMode ? 'Elige la carta que quieres guardar'
+        : selectedSingleEdredon ? 'No te caben más cartas o fichas' : uiSelected.length ? 'Hasta 3 fichas en línea' : 'Coge fichas o compra una carta iluminada'}<small>Gana quien llegue a 20 puntos</small></p>
+
+      <div class="mt-tray">
+        ${s.board.map((row, y) => row.map((g, x) => `<button type="button" class="gem-cell ${g ? '' : 'empty'} ${isSel(x, y) ? 'is-on' : ''}" data-gx="${x}" data-gy="${y}"
+          ${!g || !canAct ? 'disabled' : ''} title="${g ? TOKEN_META[g].label : ''}">${g ? `<img src="${tokenArt(g)}" alt="${TOKEN_META[g].label}" />` : ''}</button>`).join('')).join('')}
       </div>
 
-      ${s.status === 'finished' ? `
-        <div class="end-banner">
-          <div>
-            <h3>Victoria de ${escapeHtml(names[s.winner])}</h3>
-            <p>${escapeHtml(s.winReason)}</p>
-          </div>
-          <button type="button" class="primary-btn" id="btn-play-again">Revancha</button>
-        </div>
-      ` : ''}
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-        ${renderPlayer(0)}
-        ${renderPlayer(1)}
+      <div class="mt-cards">
+        ${[3, 2, 1].map(tier => s.market[tier].map((card, i) => {
+          const ok = canReserveMode || (canAct && canAfford(me, card));
+          return renderCard(card, `data-card-tier="${tier}" data-card-idx="${i}" ${ok ? '' : 'disabled'}`, ok ? 'is-open' : '');
+        }).join('')).join('')}
       </div>
 
-      <div class="gem-layout">
-        <div class="panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;">Cama 5x5</h3>
-            <span style="font-size:0.78rem;color:var(--muted);font-weight:700;">Bolsa: ${s.bag.length}</span>
-          </div>
-          <div class="gem-board">
-            ${s.board.map((row, y) => row.map((g, x) => {
-              const m = g ? TOKEN_META[g] : null;
-              return `<button type="button" class="gem-cell ${g ? '' : 'empty'} ${isSel(x, y) ? 'selected' : ''}"
-                data-gx="${x}" data-gy="${y}"
-                style="${m ? `background:${m.bg};color:${m.text};font-size:0.62rem;font-weight:800;` : ''}"
-                ${(!g || !canAct) ? 'disabled' : ''} title="${m ? m.label : ''}">
-                ${m ? m.label.slice(0, 3).toUpperCase() : ''}
-              </button>`;
-            }).join('')).join('')}
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
-            ${selectedSingleEdredon ? `
-              <div style="font-size:0.8rem;font-weight:700;background:#fff4cc;color:#7a5600;padding:10px 12px;border-radius:12px;">
-                ${canReserveMode
-                  ? 'Edredón seleccionado: pulsa cualquier carta a la derecha para reservarla y llevarte el Edredón.'
-                  : 'Ya tienes 3 cartas reservadas o 10 fichas en mano.'}
-              </div>
-            ` : `
-              <button type="button" class="primary-btn" id="btn-take-gems" ${(!canAct || uiSelected.length === 0) ? 'disabled' : ''}>
-                Coger fichas (${uiSelected.length}/3)
-              </button>
-            `}
-            ${canAct && me.scrolls > 0 && uiSelected.length === 1 && !selectedSingleEdredon ? `
-              <button type="button" class="teal-btn" id="btn-use-scroll">Usar 1 Ventaja (no gasta turno)</button>
-            ` : ''}
-            <button type="button" class="secondary-btn" id="btn-refill" ${canRefill ? '' : 'disabled'}>
-              Rellenar tablero
-            </button>
-            ${totalTokens(me) >= 10 && canAct ? `
-              <button type="button" class="ghost-btn" id="btn-pass-manta">Soltar 1 ficha y pasar</button>
-            ` : ''}
-          </div>
-        </div>
-
-        <div class="panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-            <h3 style="margin:0;">Jugadas nocturnas</h3>
-            ${canReserveMode ? `<span class="badge time">Modo reserva con Edredón activo</span>` : ''}
-          </div>
-          ${[3, 2, 1].map(tier => `
-            <div style="margin-bottom:6px;font-size:0.76rem;color:var(--muted);font-weight:800;">Nivel ${tier}</div>
-            <div class="cards-row">
-              ${s.market[tier].map((card, i) => {
-                const okBuy = canAct && !canReserveMode && canAfford(me, card);
-                const okRes = canReserveMode;
-                const enabled = okBuy || okRes;
-                const cm = TOKEN_META[card.color];
-                return `
-                  <button type="button" class="jewel-card ${okBuy ? 'affordable' : ''} ${okRes ? 'reservable' : ''}"
-                    data-card-tier="${tier}" data-card-idx="${i}" ${enabled ? '' : 'disabled'}>
-                    <div class="jewel-card-head">
-                      <span style="width:12px;height:12px;border-radius:50%;background:${cm.bg};display:inline-block;"></span>
-                      <span style="font-size:0.76rem;">${card.pts ? `${card.pts} pt` : ''} ${card.crowns ? `${card.crowns} cor` : ''}</span>
-                    </div>
-                    <div style="font-size:0.76rem;font-weight:700;text-align:left;color:var(--ink);">${escapeHtml(card.name)}</div>
-                    ${okRes
-                      ? `<div style="font-size:0.66rem;font-weight:800;color:#9a6e04;text-align:left;">Reservar + Edredón</div>`
-                      : card.ability
-                        ? `<div style="font-size:0.66rem;font-weight:800;color:var(--cobalt);text-align:left;">${ABILITY_LABEL[card.ability]}</div>`
-                        : ''}
-                    <div class="cost-pills">
-                      ${Object.entries(card.cost).map(([c, amt]) => `
-                        <span class="cost-pill" style="background:${TOKEN_META[c].bg};color:${TOKEN_META[c].text};">${amt} ${TOKEN_META[c].label.slice(0,3)}</span>
-                      `).join('')}
-                    </div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          `).join('')}
-        </div>
+      <div class="mt-mine">
+        ${Object.keys(TOKEN_META).map(g => {
+          const have = mine.gems[g] || 0, bonus = mine.bonus[g] || 0;
+          return have || bonus ? `<span title="${TOKEN_META[g].label}"><i><img src="${tokenArt(g)}" alt="${TOKEN_META[g].label}" /></i>${have}${bonus ? `<em title="Descuento fijo">+${bonus}</em>` : ''}</span>` : '';
+        }).join('') || '<small>Aquí verás tus fichas</small>'}
       </div>
+      <div class="mt-reserved">
+        ${(mine.reserved || []).filter(c => !c.hidden).map((card, i) => {
+          const ok = canAct && viewer === active && canAfford(mine, card);
+          return renderCard(card, `data-buy-res="${i}" ${ok ? '' : 'disabled'}`, ok ? 'is-open' : '');
+        }).join('')}
+      </div>
+
+      ${playing ? `
+        ${mesaButton('btn-take-gems', uiSelected.length > 1 ? `Coger ${uiSelected.length}` : 'Coger', canAct && uiSelected.length > 0 && !selectedSingleEdredon, 'mt-go')}
+        <div class="mt-extra">
+          ${linkButton('btn-refill', 'Rellenar', canRefill)}
+          ${canAct && me.scrolls > 0 && uiSelected.length === 1 && !selectedSingleEdredon ? linkButton('btn-use-scroll', 'Usar ventaja') : ''}
+          ${canAct && totalTokens(me) >= 10 ? linkButton('btn-pass-manta', 'Soltar 1 y pasar') : ''}
+        </div>` : endCard(`Gana ${names[s.winner]}`, [escapeHtml(s.winReason)], 'btn-play-again', 'Revancha')}
     </div>
   `;
 

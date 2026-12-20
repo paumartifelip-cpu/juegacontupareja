@@ -67,6 +67,11 @@ export class NetManager {
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeunload', this._onUnload);
+      // Al volver de otra app (p. ej. de enviar el enlace), el móvil puede haber cortado el servidor de señal
+      globalThis.document?.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || !this.peer?.disconnected || this.peer.destroyed) return;
+        try { this.peer.reconnect(); } catch {}
+      });
     }
   }
 
@@ -126,11 +131,13 @@ export class NetManager {
       this.peer = peer;
 
       const timer = setTimeout(() => {
+        if (this.peer !== peer) return;
         done(reject, new Error('Tiempo de espera agotado creando la sala.'));
       }, 14000);
 
       peer.on('open', () => {
-        this.handlers.onStatus?.('waiting', code);
+        // PeerJS repite «open» al recuperar el servidor de señal: la pareja puede seguir conectada
+        this.handlers.onStatus?.(this.connected ? 'online' : 'waiting', code);
         done(resolve, code);
       });
 
@@ -200,12 +207,21 @@ export class NetManager {
       const peer = new window.Peer({ config: ICE_CONFIG, debug: 0 });
       this.peer = peer;
 
-      const timer = setTimeout(() => {
-        if (rejectOnFail) done(reject, new Error(`No se encontró la sala ${code}. Comprueba que esté abierta.`));
-        else this._scheduleReconnect(code);
-      }, 15000);
+      // Un intento fallido se cierra una sola vez; los avisos de un intento antiguo se ignoran.
+      const fail = (message) => {
+        if (settled || this.peer !== peer) return;
+        if (rejectOnFail) {
+          done(reject, new Error(message));
+        } else {
+          done(resolve, null);
+          this._scheduleReconnect(code);
+        }
+      };
+
+      const timer = setTimeout(() => fail(`No se encontró la sala ${code}. Comprueba que esté abierta.`), 15000);
 
       peer.on('open', () => {
+        if (this.peer !== peer || this.conn?.open) return;
         const conn = peer.connect(ROOM_PREFIX + code, {
           reliable: true,
           serialization: 'json',
@@ -214,15 +230,13 @@ export class NetManager {
         this.conn = conn;
 
         conn.on('open', () => {
+          if (this.peer !== peer) return;
           this._retryCount = 0;
           this._wireConn(conn, this.myName, true);
           done(resolve, code);
         });
 
-        conn.on('error', () => {
-          if (rejectOnFail) done(reject, new Error(`No se pudo conectar a la sala ${code}.`));
-          else this._scheduleReconnect(code);
-        });
+        conn.on('error', () => fail(`No se pudo conectar a la sala ${code}.`));
       });
 
       peer.on('disconnected', () => {
@@ -230,15 +244,13 @@ export class NetManager {
         try { peer.reconnect(); } catch {}
       });
 
-      peer.on('error', () => {
-        if (rejectOnFail) done(reject, new Error(`No se pudo conectar a la sala ${code}.`));
-        else this._scheduleReconnect(code);
-      });
+      peer.on('error', () => fail(`No se pudo conectar a la sala ${code}.`));
     });
   }
 
   _scheduleReconnect(code) {
-    if (this._manualClose || this.mode !== 'guest') return;
+    if (this._manualClose || this.mode !== 'guest' || this.conn?.open) return;
+    clearTimeout(this._retryTimer);
     if (this._retryCount >= 4) {
       this.handlers.onError?.('Se perdió la conexión con la sala tras varios intentos.');
       this.handlers.onStatus?.('offline', code);
@@ -249,7 +261,10 @@ export class NetManager {
     this.handlers.onStatus?.('waiting', code);
     this._retryTimer = setTimeout(() => {
       if (this._manualClose) return;
-      try { this.peer?.destroy(); } catch {}
+      const oldPeer = this.peer;
+      this.conn = null;
+      this.peer = null;
+      try { oldPeer?.destroy(); } catch {}
       this._connectGuest(code, false).catch(() => {});
     }, delay);
   }

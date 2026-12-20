@@ -1,0 +1,47 @@
+/* Fuga de la Cárcel: el patio */
+body[data-game='fugaCarcel'] { --scene: url('../assets/arte/mesa/fuga.webp'); --txt: #fff3df; --halo: 0 2px 6px #2a1710; --btn: url('../../assets/arte/mesa/fuga-boton0.webp'); }
+.fg-sign { --x: -545; --y: -215; --w: 320; --h: 112; background-image: url('../../assets/arte/mesa/fuga-cartel0.webp'); }
+.fg-sign.p1 { --x: 545; background-image: url('../../assets/arte/mesa/fuga-cartel1.webp'); }
+.fg-sign img { order: -1; width: calc(96 * var(--u)); height: calc(132 * var(--u)); margin: calc(-40 * var(--u)) calc(-6 * var(--u)) 0 calc(-18 * var(--u)); }
+.fg-rack { --x: -545; --y: 30; --w: 220; --h: 320; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: calc(40 * var(--u)); align-content: start; gap: calc(14 * var(--u)) calc(10 * var(--u)); padding: calc(36 * var(--u)) calc(28 * var(--u)); background: url('../../assets/arte/mesa/fuga-tablero.webp') center / 100% 100% no-repeat; }
+.fg-rack.p1 { --x: 545; }
+.fg-rack i { background: url('../../assets/arte/mesa/fuga-barrote.webp') center / contain no-repeat; }
+.fg-exit { --y: -318; --w: 290; --h: 62; display: grid; place-items: center; font-size: calc(23 * var(--u)); color: #4a2a14; background: url('../../assets/arte/mesa/fuga-madera.webp') center / 100% 100% no-repeat; z-index: 1; }
+.fg-exit.bottom { --y: 376; }
+.mesa .jail-board { --y: 28; --w: 630; --h: 630; display: grid; grid-template: repeat(9, 1fr) / repeat(9, 1fr); }
+.mesa .jail-cell { position: relative; background: url('../../assets/arte/mesa/fuga-losa.webp') center / 100% 100% no-repeat; }
+.mesa .jail-cell.goal-p0 { box-shadow: inset 0 0 0 99px rgba(255, 138, 40, 0.16); }
+.mesa .jail-cell.goal-p1 { box-shadow: inset 0 0 0 99px rgba(40, 130, 255, 0.16); }
+.mesa .jail-cell.is-target { background-image: url('../../assets/arte/mesa/fuga-losa-luz.webp'); box-shadow: 0 0 calc(14 * var(--u)) #ffd75e; z-index: 1; }
+.mesa .jail-cell.is-target:hover { filter: brightness(1.12); }
+.jail-pawn { position: absolute; left: -12%; bottom: 8%; width: 124%; height: 140%; background: center bottom / contain no-repeat; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.45)); pointer-events: none; z-index: 3; }
+.jail-pawn.p0 { background-image: url('../../assets/arte/fuga/p0.webp'); }
+.jail-pawn.p1 { background-image: url('../../assets/arte/fuga/p1.webp'); }
+.jail-pawn.did-slide { animation: jailSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.jail-cell:has(.jail-pawn) { z-index: 5; }
+.jail-wall-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.jail-wall, .jail-wall::before { position: absolute; }
+.jail-wall.is-h { height: calc(30 * var(--u)); transform: translateY(-50%); }
+.jail-wall.is-v { width: calc(30 * var(--u)); transform: translateX(-50%); }
+.jail-wall::before { content: ''; left: 50%; top: 50%; width: calc(140 * var(--u)); height: calc(36 * var(--u)); translate: -50% -50%; background: url('../../assets/arte/mesa/fuga-barrote.webp') center / 100% 100% no-repeat; }
+.jail-wall.is-v::before { rotate: 90deg; }
+.jail-wall.w0 { filter: drop-shadow(0 0 2px #ff8a28) drop-shadow(0 0 2px #ff8a28) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5)); }
+.jail-wall.w1 { filter: drop-shadow(0 0 2px #2f8cff) drop-shadow(0 0 2px #2f8cff) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5)); }
+.jail-wall.is-new { animation: wallDrop 0.25s ease-out; }
+.mesa .jail-wall-slot { position: absolute; pointer-events: auto; border-radius: 99px; background: rgba(255, 221, 110, 0.45); }
+.mesa .jail-wall-slot.is-h { height: calc(16 * var(--u)); transform: translateY(-50%); }
+.mesa .jail-wall-slot.is-v { width: calc(16 * var(--u)); transform: translateX(-50%); }
+.mesa .jail-wall-slot:hover { background: #ffd23d; z-index: 6; }
+.fg-move { --x: -545; --y: 290; --w: 250; --h: 96; }
+.fg-wall { --x: 545; --y: 290; --w: 250; --h: 96; --btn: url('../../assets/arte/mesa/fuga-boton1.webp'); --btn-ink: #fff; }
+.mesa .mesa-btn.is-on { filter: drop-shadow(0 0 calc(10 * var(--u)) #ffe08a) drop-shadow(0 0 2px #fff); }
+.fg-hint { --x: -545; --y: 376; --w: 330; }
+@keyframes jailSlide {
+  from { transform: translate(var(--sx, 0), var(--sy, 0)) scale(1.08); }
+  to { transform: translate(0, 0) scale(1); }
+}
+@keyframes wallDrop { from { opacity: 0; scale: 1.3; } }
+@media (max-width: 900px) and (orientation: portrait) {
+  .fg-rack { display: none; }
+  .fg-sign { order: 0; } .fg-exit.top { order: 1; } .mesa .jail-board { --w: 735; --h: 735; order: 2; } .fg-exit.bottom { order: 3; } .fg-hint { order: 4; } .fg-move, .fg-wall { order: 5; --w: 340; --h: 120; }
+}

@@ -1,0 +1,80 @@
+/* Base de las mesas a pantalla completa.
+   Lienzo de 1500x848 con el origen en el centro: cada pieza dice su centro (--x, --y)
+   y su tamaño (--w, --h) en unidades del lienzo, y --u las escala a la pantalla. */
+
+body[data-game]:not([data-game='']) { background: #6b5a52 var(--scene) center / cover fixed no-repeat; }
+body:has(.mesa) { overflow: hidden; }
+
+/* Barra superior, discreta sobre la escena */
+[data-game]:not([data-game='']) .store-shell { position: relative; max-width: none !important; }
+[data-game]:not([data-game='']) :is(.store-title-word, .store-date, .store-avatar-btn, #pill-mode) { display: none; }
+[data-game]:not([data-game='']) :is(.store-topbar, .compact-game-bar) { z-index: 5; }
+[data-game]:not([data-game='']) .game-view-tabs { background: none; }
+[data-game]:not([data-game='']) :is(.store-menu-btn, .store-icon-btn, .gvt-btn, .ghost-btn, .mesa-restart) { background: var(--chip, #fff6e6); color: var(--chip-ink, #3a2a2e); border: 0; opacity: 1; }
+[data-game]:not([data-game='']) .gvt-btn.active { background: var(--chip-on, #f3c451); color: #3a2a2e; }
+[data-game]:not([data-game='']) :is(.howto-wrap, .handover-card) { margin: 70px auto 0; padding: 28px; background: #fffaf2; border-radius: 28px; }
+@media (min-width: 900px) {
+  [data-game]:not([data-game='']) .compact-game-bar { position: absolute; top: 14px; right: 84px; gap: 16px !important; margin: 0 !important; }
+}
+
+.mesa {
+  --u: min(100vw / 1500, 100vh / 848);
+  position: fixed;
+  inset: 0;
+  color: var(--txt, #3a2a2e);
+  font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+}
+.mesa > * {
+  position: absolute;
+  margin: 0;
+  left: calc(50% + var(--x, 0) * var(--u));
+  top: calc(50% + var(--y, 0) * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  translate: -50% -50%;
+}
+.mesa button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; }
+.mesa button:disabled { cursor: default; }
+.mesa img { object-fit: contain; }
+
+.mesa .mesa-restart { left: 84px; top: 18px; width: auto; height: auto; translate: none; padding: 7px 14px; border-radius: 99px; font-size: 0.82rem; z-index: 5; }
+.mesa .mesa-btn, .mesa-sign { display: flex; align-items: center; justify-content: center; background: var(--btn) center / 100% 100% no-repeat; }
+.mesa .mesa-btn { font-weight: 800; font-size: calc(34 * var(--u)); color: var(--btn-ink, #3a2a2e); transition: filter 0.15s, opacity 0.15s, transform 0.15s; }
+.mesa .mesa-btn:not(:disabled):hover { filter: brightness(1.08); transform: scale(1.02); }
+.mesa .mesa-btn:disabled { filter: grayscale(0.6); opacity: 0.5; }
+.mesa .mesa-link { padding: 4px 10px; font-size: max(13px, calc(19 * var(--u))); color: var(--txt); text-decoration: underline; text-underline-offset: 4px; }
+.mesa .mesa-link:disabled { opacity: 0.4; }
+.mesa-hint { text-align: center; font-size: max(13px, calc(22 * var(--u))); line-height: 1.3; text-shadow: var(--halo, none); }
+.mesa-sign { gap: calc(10 * var(--u)); font-size: calc(26 * var(--u)); color: var(--sign-ink, #fff); transition: filter 0.2s; }
+.mesa-sign > span { max-width: calc(134 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesa-sign b { font-size: calc(36 * var(--u)); font-weight: 800; }
+.mesa-sign.is-turn { filter: drop-shadow(0 0 calc(10 * var(--u)) var(--glow, #ffe08a)) drop-shadow(0 0 2px var(--glow, #ffe08a)); }
+.mesa-sign:not(.is-turn) { filter: brightness(0.86); }
+
+.mesa > .mesa-end { left: 0; top: 0; width: 100%; height: 100%; translate: none; display: grid; place-items: center; background: rgba(25, 14, 22, 0.55); z-index: 20; }
+.mesa-end > div { display: grid; justify-items: center; gap: 12px; padding: 34px 46px; max-width: min(600px, 92vw); text-align: center; color: #3a2a2e; background: #fff6e4; border-radius: 26px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4); }
+.mesa-end h2 { margin: 0; font-size: 2.1rem; }
+.mesa-end p { margin: 0; font-size: 1.05rem; line-height: 1.4; }
+.mesa .mesa-end .mesa-btn { width: 230px; height: 76px; margin-top: 8px; font-size: 1.6rem; }
+
+/* Móvil vertical: las mismas piezas, apiladas */
+@media (max-width: 900px) and (orientation: portrait) {
+  body:has(.mesa) { overflow: auto; }
+  .mesa { --u: calc(100vw / 760); position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 10px; padding-bottom: 40px; }
+  .mesa > * { position: relative; left: auto; top: auto; translate: none; flex: none; }
+  .mesa .mesa-restart { display: none; }
+  .mesa-hint { flex-basis: 100%; font-size: 15px; }
+  .mesa .mesa-link { font-size: 14px; }
+  .mesa > .mesa-end { position: fixed; inset: 0; }
+}
+
+/* Online: se reserva una franja abajo para el chat, que no tape el tablero */
+[data-game]:not([data-game='']) .chat-dock { bottom: 10px; }
+@media (min-width: 900px), (orientation: landscape) {
+  body:has(.chat-dock:not(.hidden)) :is(.mesa, .oro-stage) { --u: min(100vw / 1500, (100vh - 58px) / 848); bottom: 58px; }
+  body:has(.chat-dock:not(.hidden)) .mesa > .mesa-end { height: calc(100% + 58px); }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  body:has(.chat-dock:not(.hidden)) .mesa { padding-bottom: 80px; }
+}

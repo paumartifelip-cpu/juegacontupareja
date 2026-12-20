@@ -1,0 +1,35 @@
+/* Mentes en Sintonía: papel recortado */
+body[data-game='ito'] { --scene: url('../assets/arte/mesa/mentes.webp'); --btn: url('../../assets/arte/mesa/mentes-boton.webp'); }
+.mn-theme { --y: -235; --w: 980; text-align: center; font-size: calc(62 * var(--u)); font-weight: 800; line-height: 1.02; color: #fdeccb; text-wrap: balance; text-shadow: 0 3px 5px rgba(30, 8, 50, 0.4); }
+.mn-scale { --y: -80; --w: 1080; display: flex; align-items: center; gap: calc(18 * var(--u)); font-size: calc(23 * var(--u)); }
+.mn-scale i { flex: 1; height: calc(6 * var(--u)); border-radius: 9px; background: linear-gradient(90deg, #5f84a0, #8f7a9e, #e26a5c); }
+.mn-scale b { font-size: calc(32 * var(--u)); }
+.mn-cards { --y: 105; display: flex; justify-content: center; gap: calc(34 * var(--u)); }
+.mn-cards.is-line { gap: calc(16 * var(--u)); }
+.mn-slot { width: calc(210 * var(--u)); }
+.mn-cards.is-line .mn-slot { width: calc(158 * var(--u)); }
+.mn-face { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(6 * var(--u)); height: calc(256 * var(--u)); color: #fdeccb; background: var(--tint) url('../../assets/arte/mesa/mentes-carta.webp') center / 112% 112%; background-blend-mode: multiply; border-radius: calc(22 * var(--u)); box-shadow: 0 calc(6 * var(--u)) calc(12 * var(--u)) rgba(60, 25, 40, 0.3); }
+.is-line .mn-face { height: calc(226 * var(--u)); }
+.mn-face img { width: 62%; height: 50%; }
+.mn-face strong { font-size: calc(54 * var(--u)); font-weight: 800; line-height: 1; }
+.is-line .mn-face strong { font-size: calc(40 * var(--u)); }
+.mn-face span { padding: 0 8%; text-align: center; font-size: calc(20 * var(--u)); line-height: 1.12; overflow-wrap: break-word; hyphens: auto; max-width: 100%; box-sizing: border-box; }
+.mn-slot.is-ok .mn-face { outline: calc(6 * var(--u)) solid #7fae7c; }
+.mn-slot.is-bad .mn-face { outline: calc(6 * var(--u)) solid #e0503f; transform: rotate(-3deg); }
+.mn-clue { position: relative; margin-top: calc(14 * var(--u)); }
+.mn-clue input { width: 100%; box-sizing: border-box; padding: 11px 52px 11px 14px; border: 0; border-radius: 12px; background: #fffaf0; color: #3a2a2e; font: 700 16px 'Grandstander', sans-serif; box-shadow: 0 3px 8px rgba(60, 25, 40, 0.18); }
+.mn-clue input:focus { outline: 3px solid #f0ae1c; }
+.mesa .mn-clue button { position: absolute; right: 5px; top: 50%; translate: 0 -50%; width: 40px; height: 32px; border-radius: 9px; background: #f0ae1c; font-size: 14px; }
+.mn-slot.is-done .mn-clue button { background: #9cc48f; }
+.mn-arrows { display: flex; justify-content: center; gap: calc(12 * var(--u)); margin-top: calc(10 * var(--u)); }
+.mesa .mn-arrows button { width: calc(56 * var(--u)); height: calc(56 * var(--u)); background: url('../../assets/arte/mesa/mentes-redondo.webp') center / contain no-repeat; font-size: calc(34 * var(--u)); line-height: 1; }
+.mn-arrows button:disabled { opacity: 0.3; }
+.mn-hearts { --x: -560; --y: 335; --w: 240; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(8 * var(--u)); font-size: calc(21 * var(--u)); }
+.mn-hearts i { width: calc(58 * var(--u)); height: calc(54 * var(--u)); background: url('../../assets/arte/mesa/mentes-corazon.webp') center / contain no-repeat; }
+.mn-hearts i.is-lost { filter: grayscale(1); opacity: 0.35; }
+.mn-hearts span { flex-basis: 100%; text-align: center; }
+.mn-hint, .mn-result { --y: 335; --w: 640; }
+.mn-go { --x: 560; --y: 335; --w: 250; --h: 100; }
+@media (max-width: 900px) and (orientation: portrait) {
+  .mn-theme { --w: 720; order: 0; padding-top: 10px; } .mn-scale { --w: 710; order: 1; color: #fdeccb; } .mn-cards { --w: 740; flex-wrap: wrap; order: 2; } .mn-slot { width: calc(330 * var(--u)); } .mn-hint, .mn-result { order: 3; } .mn-go { order: 4; --w: 330; --h: 130; } .mn-hearts { order: 5; --w: 330; }
+}

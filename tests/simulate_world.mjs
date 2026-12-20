@@ -35,7 +35,7 @@ function makeMockContainer() {
     _html: '',
     set innerHTML(v) {
       this._html = String(v);
-      if (this._html.includes('undefined') && this._html.includes('NaN')) {
+      if (this._html.includes('undefined') || this._html.includes('NaN')) {
         throw new Error('Rendered HTML contains NaN/undefined corruption');
       }
     },
@@ -450,7 +450,7 @@ function runGlobalTournament() {
       let guard = 0;
       while (s.status === 'playing' && guard++ < 220) {
         if (guard % 15 === 1) smokeRenderBothClients('nuestroPiso', np, s, names);
-        const active = s.pos[0] <= s.pos[1] ? 0 : 1;
+        const active = np.getActor(s);
         if (active === 1) {
           const a = pickBotAction('nuestroPiso', s);
           if (!a) { stuck++; break; }
@@ -462,6 +462,8 @@ function runGlobalTournament() {
             money: [s.money[1], s.money[0]],
             income: [s.income[1], s.income[0]],
             pos: [s.pos[1], s.pos[0]],
+            pendingPatches: [s.pendingPatches[1], s.pendingPatches[0]],
+            lastMover: s.lastMover === null ? 1 : 1 - s.lastMover,
           };
           const a0 = pickBotAction('nuestroPiso', temp) || { type: 'pass' };
           s = np.applyAction(s, a0, 0).state;

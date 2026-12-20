@@ -1,0 +1,39 @@
+/* Ladrones de Manta: noche de linterna */
+body[data-game='ladronesManta'] { --scene: url('../assets/arte/mesa/manta.webp'); --txt: #fdeccb; --halo: 0 2px 6px #060d2c; --btn: url('../../assets/arte/mesa/manta-boton.webp'); }
+.mt-sign { --x: -480; --y: -300; --w: 330; --h: 92; background-image: url('../../assets/arte/mesa/manta-etiqueta0.webp'); gap: calc(8 * var(--u)); padding-bottom: calc(4 * var(--u)); box-sizing: border-box; }
+.mt-sign.p1 { background-image: url('../../assets/arte/mesa/manta-etiqueta1.webp'); }
+.mt-sign.is-rival { --x: 500; }
+.mt-sign b ~ b { font-size: calc(24 * var(--u)); }
+.crown, .scroll { display: inline-block; width: calc(30 * var(--u)); height: calc(24 * var(--u)); background: url('../../assets/arte/mesa/manta-corona.webp') center / contain no-repeat; }
+.scroll { background-image: url('../../assets/arte/mesa/manta-ventaja.webp'); }
+.mt-hint { --y: -300; --w: 520; font-size: max(13px, calc(24 * var(--u))); }
+.mt-hint small { display: block; font-size: 0.72em; opacity: 0.75; }
+.mt-tray { --x: -425; --y: 20; --w: 530; --h: 530; box-sizing: border-box; display: grid; grid-template: repeat(5, 1fr) / repeat(5, 1fr); gap: calc(7 * var(--u)); padding: calc(42 * var(--u)); background: url('../../assets/arte/mesa/manta-bandeja.webp') center / 100% 100% no-repeat; }
+.mesa .gem-cell { min-width: 0; min-height: 0; background: url('../../assets/arte/mesa/manta-ficha.webp') center / contain no-repeat; transition: transform 0.15s; }
+.mesa .gem-cell.empty { background: none; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.18); border-radius: 50%; }
+.gem-cell img { width: 68%; height: 68%; margin-bottom: 4%; }
+.gem-cell.is-on { transform: scale(1.12); filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 calc(10 * var(--u)) #ffd75e); }
+.mt-cards { --x: 290; --y: 20; --w: 800; --h: 530; display: grid; grid-template: repeat(3, 1fr) / repeat(4, 1fr); gap: calc(16 * var(--u)); }
+.mesa .mt-card { position: relative; min-width: 0; min-height: 0; border-radius: calc(16 * var(--u)); color: #fff; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--card), white 22%), var(--card) 70%); filter: brightness(0.82); transition: transform 0.15s; }
+.mesa .mt-card.is-open { filter: none; box-shadow: 0 0 0 calc(4 * var(--u)) #ffe08a, 0 0 calc(22 * var(--u)) rgba(255, 215, 110, 0.6); }
+.mt-card.is-open:hover { transform: scale(1.04); }
+.mt-card .art { position: absolute; left: 22%; top: 4%; width: 56%; height: 66%; }
+.mt-card .gives { position: absolute; left: 5%; top: 6%; width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+.mt-card b { position: absolute; right: 6%; top: 5%; display: grid; justify-items: end; font-size: calc(32 * var(--u)); line-height: 1; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+.mt-card small { position: absolute; inset: auto 0 27%; font-size: calc(14 * var(--u)); text-shadow: 0 1px 3px #000, 0 0 4px rgba(0, 0, 0, 0.8); }
+.mt-card > span { position: absolute; left: 50%; bottom: 6%; translate: -50% 0; display: flex; align-items: center; padding: calc(2 * var(--u)) calc(10 * var(--u)); border-radius: 99px; background: #fdf1d8; color: #3a2a2e; font-size: calc(19 * var(--u)); white-space: nowrap; }
+.mt-card > span img { width: calc(24 * var(--u)); height: calc(24 * var(--u)); margin: 0 calc(5 * var(--u)) 0 1px; }
+.mt-mine { --x: -330; --y: 350; --w: 640; display: flex; justify-content: center; gap: calc(16 * var(--u)); font-size: calc(26 * var(--u)); text-shadow: var(--halo); }
+.mt-mine span { display: flex; align-items: center; gap: calc(6 * var(--u)); }
+.mt-mine i { display: grid; place-items: center; width: calc(56 * var(--u)); height: calc(56 * var(--u)); background: url('../../assets/arte/mesa/manta-ficha.webp') center / contain no-repeat; }
+.mt-mine i img { width: 66%; height: 66%; }
+.mt-mine em { font-style: normal; color: #ffd75e; }
+.mt-mine small { font-size: calc(20 * var(--u)); opacity: 0.75; }
+.mt-reserved { --x: 190; --y: 352; display: flex; gap: calc(10 * var(--u)); }
+.mesa .mt-reserved .mt-card { width: calc(140 * var(--u)); height: calc(112 * var(--u)); }
+.mt-reserved .mt-card small { display: none; }
+.mt-go { --x: 560; --y: 345; --w: 260; --h: 96; }
+.mt-extra { --x: 560; --y: 405; display: flex; white-space: nowrap; }
+@media (max-width: 900px) and (orientation: portrait) {
+  .mt-sign { --w: 370; order: 0; } .mt-hint { order: 1; } .mt-tray { --w: 700; --h: 700; order: 2; } .mt-go { --w: 340; --h: 120; order: 3; } .mt-extra { order: 3; } .mt-mine { --w: 740; flex-wrap: wrap; order: 4; } .mt-reserved { order: 5; } .mt-cards { --w: 740; --h: 780; gap: calc(10 * var(--u)); order: 6; } .mt-cards .mt-card > span { font-size: calc(19 * var(--u)); padding: 0 4px; } .mt-cards .mt-card > span img { margin: 0 2px 0 0; }
+}

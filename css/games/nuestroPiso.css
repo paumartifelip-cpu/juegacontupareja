@@ -1,0 +1,38 @@
+/* Nuestro Piso: catálogo nórdico */
+body[data-game='nuestroPiso'] { --scene: url('../assets/arte/mesa/piso.webp'); --txt: #4a3532; --btn: url('../../assets/arte/mesa/piso-boton.webp'); --btn-ink: #fff; --chip: #fbe9e3; }
+.ps-day { --x: -610; --y: -296; --w: 190; --h: 84; display: grid; place-items: center; font-size: calc(34 * var(--u)); color: #fff; background: url('../../assets/arte/mesa/piso-etiqueta.webp') center / 100% 100% no-repeat; }
+.ps-track { --x: 110; --y: -290; --w: 1180; display: flex; align-items: center; justify-content: space-between; }
+.ps-track i { position: relative; width: calc(15 * var(--u)); height: calc(15 * var(--u)); border-radius: 50%; background: #ecdccb; }
+.ps-track .is-pay { width: calc(30 * var(--u)); height: calc(30 * var(--u)); background: url('../../assets/arte/mesa/piso-moneda.webp') center / contain no-repeat; }
+.ps-track .is-patch { width: calc(34 * var(--u)); height: calc(34 * var(--u)); border-radius: 0; background: url('../../assets/arte/piso/cojin.webp') center / contain no-repeat; }
+.ps-track em { position: absolute; left: 50%; bottom: 20%; width: calc(58 * var(--u)); height: calc(60 * var(--u)); translate: -50% 0; background: url('../../assets/arte/mesa/piso-casa0.webp') center / contain no-repeat; z-index: 2; }
+.ps-track em.p1 { bottom: auto; top: 20%; background-image: url('../../assets/arte/mesa/piso-casa1.webp'); z-index: 1; }
+.coin, .cal { display: inline-block; width: 1.25em; height: 1.25em; margin-right: 0.2em; vertical-align: -0.25em; background: url('../../assets/arte/mesa/piso-moneda.webp') center / contain no-repeat; }
+.cal { background-image: url('../../assets/arte/mesa/piso-calendario.webp'); }
+.ps-who { --x: -420; --y: -205; --w: 470; display: flex; align-items: baseline; gap: calc(22 * var(--u)); font-size: calc(25 * var(--u)); }
+.ps-who strong { font-size: calc(36 * var(--u)); font-weight: 800; }
+.ps-who.is-rival { --x: 480; --y: -212; --w: 250; gap: calc(14 * var(--u)); font-size: calc(20 * var(--u)); }
+.ps-who.is-rival strong { font-size: calc(26 * var(--u)); }
+.ps-who.is-turn strong { color: #cf5646; }
+.ps-plan { --x: -420; --y: 75; --w: 470; --h: 470; display: grid; grid-template: repeat(9, 1fr) / repeat(9, 1fr); gap: 1px; background: #ecd5cb; border: calc(4 * var(--u)) solid #dd7f70; border-radius: calc(14 * var(--u)); overflow: hidden; box-sizing: border-box; }
+.ps-plan.is-rival { --x: 480; --y: -60; --w: 250; --h: 250; border-width: calc(3 * var(--u)); }
+.quilt-cell { background: #fffdfa; }
+.ps-plan img { width: 100%; height: 100%; min-width: 0; min-height: 0; pointer-events: none; z-index: 1; }
+.quilt-cell.preview-ok { background: #b9dcae !important; }
+.quilt-cell.preview-bad { background: #f1a79c !important; }
+.ps-hint { --x: 85; --y: -70; --w: 400; font-size: max(14px, calc(26 * var(--u))); }
+.ps-turn { --x: 85; --y: 22; display: flex; gap: calc(18 * var(--u)); }
+.mesa .ps-turn .mesa-link { width: calc(104 * var(--u)); height: calc(104 * var(--u)); padding: 0; text-decoration: none; background: url('../../assets/arte/mesa/piso-redondo.webp') center / contain no-repeat; }
+.ps-shop { --x: 115; --y: 235; --w: 560; display: flex; gap: calc(16 * var(--u)); }
+.mesa .ps-offer { flex: 1; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; justify-items: center; align-items: center; gap: calc(8 * var(--u)) calc(12 * var(--u)); padding: calc(14 * var(--u)) calc(8 * var(--u)); border-radius: calc(18 * var(--u)); background: #fffdfa; box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(130, 80, 60, 0.16); font-size: calc(19 * var(--u)); }
+.ps-offer strong { grid-column: 1 / -1; font-size: calc(21 * var(--u)); white-space: nowrap; }
+.ps-offer img { grid-column: 1 / -1; width: calc(92 * var(--u)); height: calc(84 * var(--u)); }
+.mini-shape { grid-column: 1 / -1; display: grid; gap: 2px; width: calc(var(--n) * 14 * var(--u)); height: calc(46 * var(--u)); align-content: center; }
+.mini-shape-cell { aspect-ratio: 1; border-radius: 2px; }
+.ps-offer:disabled { opacity: 0.45; }
+.ps-offer.is-on { outline: calc(5 * var(--u)) solid #dd6b5a; transform: translateY(calc(-8 * var(--u))); }
+.ps-rest { --x: 575; --y: 245; --w: 270; --h: 100; }
+@media (max-width: 900px) and (orientation: portrait) {
+  .ps-day { order: 0; } .ps-track { --w: 720; order: 1; } .ps-track i:not(.is-pay, .is-patch) { width: 4px; height: 4px; } .ps-track .is-pay, .ps-track .is-patch { width: calc(20 * var(--u)); } .ps-hint { order: 2; } .ps-shop { --w: 735; order: 3; } .ps-turn { order: 4; } .ps-rest { --w: 330; --h: 120; order: 5; }
+  .ps-who.is-me { --w: 700; order: 6; } .ps-plan.is-me { --w: 720; --h: 720; order: 7; } .ps-who.is-rival { --w: 330; order: 8; } .ps-plan.is-rival { --w: 360; --h: 360; order: 9; }
+}

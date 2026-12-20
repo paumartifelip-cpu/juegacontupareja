@@ -1,0 +1,106 @@
+/* Oro de los Andes: una mesa a pantalla completa.
+   Todo se mide en --u (1 px de un lienzo de 1500x848) y se coloca desde el centro,
+   así la mesa entera cabe siempre en la pantalla, sin desplazarse. */
+
+body[data-game='oroAndes'] { --scene: url('../assets/arte/oro/mesa.webp'); }
+body:has(.oro-stage) { overflow: hidden; }
+[data-game='oroAndes'] .store-shell { max-width: none !important; }
+[data-game='oroAndes'] .store-title-word { display: none; }
+[data-game='oroAndes'] :is(.store-menu-btn, .store-icon-btn, .gvt-btn, .ghost-btn, .oro-restart) { background: #f5e6c4; color: #3d2416; border: 0; opacity: 1; }
+[data-game='oroAndes'] .gvt-btn.active { background: #e9b949; }
+[data-game='oroAndes'] .store-topbar, [data-game='oroAndes'] .compact-game-bar { z-index: 5; }
+
+.oro-stage {
+  --u: min(100vw / 1500, 100vh / 848);
+  position: fixed;
+  inset: 0;
+  color: #3d2416;
+  font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif;
+}
+.oro-stage > * { position: absolute; margin: 0; }
+.oro-stage button { font: inherit; color: inherit; cursor: pointer; }
+.oro-stage button:disabled { cursor: default; }
+
+.oro-restart { top: 18px; left: 84px; padding: 7px 14px; border-radius: 99px; font-size: 0.82rem !important; font-weight: 700; z-index: 5; }
+
+/* Carteles */
+.oro-sign, .oro-title, .oro-btn { display: flex; align-items: center; justify-content: center; background: center / 100% 100% no-repeat; font-weight: 800; }
+.oro-sign { top: calc(88 * var(--u)); width: calc(236 * var(--u)); height: calc(92 * var(--u)); gap: calc(10 * var(--u)); font-size: calc(26 * var(--u)); background-image: url('../../assets/arte/oro/cartel.webp'); }
+.oro-sign span { max-width: calc(128 * var(--u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oro-sign b { font-size: calc(38 * var(--u)); }
+.oro-sign.is-me { left: calc(50% - 715 * var(--u)); }
+.oro-sign.is-rival { left: calc(50% + 479 * var(--u)); }
+.oro-sign.is-turn { background-image: url('../../assets/arte/oro/boton.webp'); }
+.oro-sign i { position: absolute; bottom: calc(-12 * var(--u)); display: flex; }
+.oro-sign em { width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 50%; background: #efc04d; border: 2px solid #7d4a12; }
+.oro-title { left: 50%; top: calc(50% - 288 * var(--u)); translate: -50% 0; width: calc(350 * var(--u)); height: calc(88 * var(--u)); font-size: calc(44 * var(--u)); text-transform: uppercase; letter-spacing: 0.02em; background-image: url('../../assets/arte/oro/cartel.webp'); z-index: 1; }
+.oro-title.is-hand { left: calc(50% + 45 * var(--u)); top: auto; bottom: calc(4 * var(--u)); width: calc(200 * var(--u)); height: calc(48 * var(--u)); font-size: calc(23 * var(--u)); pointer-events: none; z-index: 3; }
+.oro-info { left: calc(50% + 490 * var(--u)); top: calc(50% + 190 * var(--u)); width: calc(225 * var(--u)); text-align: center; color: #fff3d9; font-size: max(12px, calc(17 * var(--u))); line-height: 1.35; text-shadow: 0 1px 4px #2b1206; }
+
+/* Mano del rival */
+.oro-fan { left: 50%; top: calc(-32 * var(--u)); width: 0; }
+.oro-fan i { position: absolute; left: calc(-46 * var(--u)); width: calc(92 * var(--u)); height: calc(132 * var(--u)); background: url('../../assets/arte/oro/dorso.webp') center / 100% 100%; transform-origin: 50% 460%; transform: rotate(var(--r)); filter: drop-shadow(0 3px 4px rgba(50, 20, 5, 0.4)); }
+
+/* Precios */
+.oro-prices { left: 46px; top: calc(50% - 222 * var(--u)); display: grid; gap: calc(9 * var(--u)); }
+.oro-prices div { position: relative; display: flex; align-items: center; gap: calc(8 * var(--u)); }
+.oro-prices b { display: grid; place-items: center; width: calc(84 * var(--u)); height: calc(80 * var(--u)); padding-bottom: calc(14 * var(--u)); background: url('../../assets/arte/oro/moneda.webp') center / contain no-repeat; font-size: calc(34 * var(--u)); }
+.oro-prices img { width: calc(52 * var(--u)); height: calc(52 * var(--u)); object-fit: contain; filter: drop-shadow(0 0 1px #fff3d9) drop-shadow(0 0 1px #fff3d9); }
+.oro-prices .is-empty { opacity: 0.35; }
+
+/* Cartas */
+.oro-card { position: relative; flex: none; width: calc(180 * var(--u)); aspect-ratio: 0.7; padding: 0; border: 0; background: url('../../assets/arte/oro/carta.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 5px 6px rgba(50, 20, 5, 0.45)); transition: transform 0.18s; }
+.oro-card img { position: absolute; left: 6%; top: 5%; width: 88%; height: 70%; object-fit: contain; }
+.oro-card span { position: absolute; inset: auto 0 14%; text-align: center; font-size: calc(23 * var(--u)); font-weight: 800; text-transform: uppercase; }
+.oro-market { left: 50%; top: calc(50% - 186 * var(--u)); translate: -50% 0; display: flex; gap: calc(20 * var(--u)); }
+.oro-market .oro-card:not(:disabled):hover { transform: translateY(calc(-8 * var(--u))); }
+.oro-market .oro-card.is-on { transform: translateY(calc(-16 * var(--u))); }
+.oro-card.is-on { filter: drop-shadow(0 0 2px #ffd35c) drop-shadow(0 0 3px #ffd35c) drop-shadow(0 0 12px #ffd35c); }
+.oro-hand { left: calc(50% + 45 * var(--u)); bottom: calc(52 * var(--u)); translate: -50% 0; display: flex; }
+.oro-hand .oro-card { width: calc(138 * var(--u)); margin: 0 calc(-14 * var(--u)); transform: translateY(calc(var(--y) * var(--u))) rotate(var(--r)); }
+/* Sombra sin filter: con la carta girada, Chrome dejaba de pintar el nombre */
+.oro-hand .oro-card { filter: none; border-radius: calc(11 * var(--u)); box-shadow: 0 4px 9px rgba(50, 20, 5, 0.45); }
+.oro-hand .oro-card.is-on { box-shadow: 0 0 0 calc(4 * var(--u)) #ffd35c, 0 0 18px #ffd35c; }
+.oro-hand .oro-card span, .oro-herd .oro-card span { font-size: calc(18 * var(--u)); }
+.oro-hand .oro-card.is-on { transform: translateY(calc(-26 * var(--u))) rotate(var(--r)); }
+.oro-herd { left: calc(50% - 505 * var(--u)); bottom: calc(50 * var(--u)); }
+.oro-herd .oro-card { width: calc(128 * var(--u)); box-shadow: calc(-4 * var(--u)) calc(4 * var(--u)) 0 -1px #e6d3aa, calc(-8 * var(--u)) calc(8 * var(--u)) 0 -1px #cdb789; border-radius: calc(10 * var(--u)); }
+.oro-herd b { position: absolute; right: calc(-16 * var(--u)); top: calc(-16 * var(--u)); display: grid; place-items: center; width: calc(46 * var(--u)); height: calc(46 * var(--u)); border-radius: 50%; background: #efc04d; border: calc(3 * var(--u)) solid #7d4a12; font-size: calc(24 * var(--u)); }
+
+/* Acción */
+.oro-action { left: calc(50% + 455 * var(--u)); bottom: calc(22 * var(--u)); width: calc(270 * var(--u)); display: grid; justify-items: center; }
+.oro-action p { margin: 0 0 calc(6 * var(--u)); color: #fff3d9; font-weight: 700; font-size: max(13px, calc(20 * var(--u))); text-align: center; line-height: 1.25; text-shadow: 0 1px 4px #2b1206; }
+.oro-btn { width: calc(250 * var(--u)); height: calc(96 * var(--u)); padding: 0; border: 0; background-color: transparent; background-image: url('../../assets/arte/oro/boton.webp'); font-size: calc(36 * var(--u)) !important; font-weight: 800 !important; text-transform: uppercase; }
+.oro-btn:disabled { filter: grayscale(0.7); opacity: 0.75; }
+.oro-btn:not(:disabled):hover { filter: brightness(1.07); }
+.oro-cancel { border: 0; background: none; color: #fff3d9 !important; font-size: max(13px, calc(18 * var(--u))) !important; text-decoration: underline; }
+
+/* Final de ronda */
+.oro-end { inset: 0; display: grid; place-items: center; background: rgba(45, 20, 8, 0.55); z-index: 10; }
+.oro-end > div { display: grid; justify-items: center; gap: 10px; padding: 34px 48px; max-width: min(560px, 90vw); text-align: center; background: #f8ebcd; border: 8px solid #8e2f2a; outline: 4px solid #e9b949; border-radius: 18px; }
+.oro-end h2 { margin: 0; font-size: 2.1rem; }
+.oro-end p { margin: 0; font-size: 1.05rem; }
+.oro-end .oro-btn { width: 240px; height: 88px; font-size: 1.7rem !important; }
+
+/* Móvil vertical: la misma mesa, apilada */
+@media (max-width: 900px) and (orientation: portrait) {
+  body:has(.oro-stage) { overflow: auto; }
+  .oro-stage { --u: calc(100vw / 600); position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 8px; padding-bottom: 150px; }
+  .oro-stage > * { position: relative; inset: auto !important; translate: none !important; }
+  .oro-restart, .oro-fan, .oro-title.is-hand { display: none; }
+  .oro-sign { justify-self: start; }
+  .oro-sign.is-rival { justify-self: end; }
+  .oro-prices, .oro-title, .oro-market, .oro-hand, .oro-herd, .oro-info { grid-column: 1 / -1; justify-self: center; }
+  .oro-prices { display: flex; gap: calc(6 * var(--u)); }
+  .oro-prices div { flex-direction: column; gap: 0; }
+  .oro-title { margin-bottom: -10px; }
+  .oro-market { gap: calc(8 * var(--u)); }
+  .oro-market .oro-card { width: calc(106 * var(--u)); }
+  .oro-market .oro-card span { font-size: calc(15 * var(--u)); }
+  .oro-hand { flex-wrap: wrap; justify-content: center; row-gap: 8px; }
+  .oro-hand .oro-card { width: calc(124 * var(--u)); margin: 0 2px; --y: 0 !important; --r: 0deg !important; }
+  .oro-info { width: 90%; order: 9; font-size: 13px; }
+  .oro-action { position: fixed !important; inset: auto 0 0 !important; width: 100%; padding: 12px; background: rgba(45, 20, 8, 0.8); z-index: 6; }
+  .oro-btn { width: 210px; height: 72px; font-size: 1.5rem !important; }
+  .oro-end { position: fixed !important; inset: 0 !important; }
+}

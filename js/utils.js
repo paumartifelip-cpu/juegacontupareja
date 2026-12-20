@@ -19,6 +19,16 @@ export function uid() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// El estado que llega de la red se pinta como HTML: se neutralizan los caracteres que abren etiquetas o atributos.
+export function sanitizeRemoteState(value) {
+  if (typeof value === 'string') return value.replace(/</g, '‹').replace(/>/g, '›').replace(/"/g, '”');
+  if (Array.isArray(value)) return value.map(sanitizeRemoteState);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [sanitizeRemoteState(k), sanitizeRemoteState(v)]));
+  }
+  return value;
+}
+
 /**
  * Redacts hidden information from authoritative host state before sending to a specific player
  * over WebRTC (or rendering against Bot) so opponent dice, secret Ito numbers, face-down reserved
@@ -85,6 +95,10 @@ export function redactStateForPlayer(gameId, rawState, viewerIndex) {
         total += v || 0;
       }
       s.hands[other] = hiddenHand;
+      // Los puntos de las fichas de combo son secretos hasta el final de la ronda
+      const rival = s.roundStats[other];
+      rival.score -= rival.bonusPoints || 0;
+      rival.bonusPoints = 0;
       s.hiddenHandCounts = [0, 0];
       s.hiddenHandCounts[other] = total;
       s.deck = s.deck.map(() => '?');
@@ -97,4 +111,9 @@ export function redactStateForPlayer(gameId, rawState, viewerIndex) {
   }
 
   return s;
+}
+
+// Nombre de carta o pieza -> nombre de su archivo de ilustración.
+export function slug(name) {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-');
 }

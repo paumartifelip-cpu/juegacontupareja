@@ -1,5 +1,6 @@
 // Mentes en Sintonía — Cooperativo de intuición y escalas (reglas oficiales de Ito, 4 rondas 1->4 cartas, cero emojis)
-import { escapeHtml, cleanText, uid } from '../utils.js?v=17';
+import { restartButton, mesaButton, linkButton } from '../mesa.js';
+import { escapeHtml, cleanText, uid } from '../utils.js';
 
 const MAX_ROUNDS = 4;
 
@@ -59,6 +60,8 @@ export function createInitialState(round = 1, hearts = 3, themeIdx = null, exist
   };
 }
 
+export const getActor = (s) => s.localActivePlayer;
+
 export function applyAction(prev, action, actorIndex) {
   const s = structuredClone(prev);
 
@@ -103,6 +106,7 @@ export function applyAction(prev, action, actorIndex) {
 
   if (action.type === 'moveCard' && s.phase === 'order') {
     const { index, dir } = action;
+    if (!Number.isInteger(index) || (dir !== 1 && dir !== -1)) return { state: s };
     const target = index + dir;
     if (index < 0 || index >= s.timeline.length || target < 0 || target >= s.timeline.length) return { state: s };
     [s.timeline[index], s.timeline[target]] = [s.timeline[target], s.timeline[index]];
@@ -152,6 +156,17 @@ export function applyAction(prev, action, actorIndex) {
 const draftClues = new Map();
 let lastSessionKey = '';
 
+// Cara y color según el número: de azul tranquilo (1) a coral desatado (100).
+const MOODS = ['#3f80b3', '#4c7cbc', '#6674c2', '#7c68bb', '#8e5cab', '#a65b99', '#c06085', '#d96672', '#ea6156', '#ee5044'];
+
+function numberCard(num, clue = '') {
+  const mood = num ? Math.min(10, Math.ceil(num / 10)) : 0;
+  return `<div class="mn-face ${num ? '' : 'is-hidden'}" style="--tint:${mood ? MOODS[mood - 1] : '#8462a6'};">
+    <img src="assets/arte/mentes/${mood || 5}.webp" alt="" />
+    ${num ? `<strong>${num}</strong>` : ''}${clue ? `<span>${escapeHtml(clue)}</span>` : num ? '' : '<strong>?</strong>'}
+  </div>`;
+}
+
 export function renderGame(container, s, ctx) {
   const sessionKey = `${s.uid || ''}-${s.round}`;
   if (sessionKey !== lastSessionKey) {
@@ -159,202 +174,64 @@ export function renderGame(container, s, ctx) {
     draftClues.clear();
   }
 
-  // Capture currently focused input before replacing innerHTML
-  const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
-  const focusedClueId = activeEl?.dataset?.clueId || null;
-  const selectionPos = focusedClueId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
-
   const { isOnline, myIndex, names, dispatch, restart } = ctx;
   const theme = THEMES[s.themeIdx] || THEMES[0];
   const viewer = isOnline ? myIndex : s.localActivePlayer;
   const other = 1 - viewer;
   const showNums = isOnline ? true : s.localShowNum;
   const myDone = s.hands[viewer].filter(c => c.clue).length;
-  const otherDone = s.hands[other].filter(c => c.clue).length;
   const allCluesDone = [...s.hands[0], ...s.hands[1]].every(c => c.clue.length > 0);
   const roundDone = s.phase === 'reveal' && s.revealedCount >= s.timeline.length && s.hearts > 0;
 
   container.innerHTML = `
-    <div class="game-shell">
-      <div class="game-header">
-        <div class="game-status-line">
-          Ronda <strong>${s.round}/${MAX_ROUNDS}</strong> · Vidas: <strong>${Math.max(0, s.hearts)}/3</strong> · ${myDone}/${s.hands[viewer].length} tus pistas · ${otherDone}/${s.hands[other].length} de ${escapeHtml(names[other])}
-        </div>
-        <div class="player-chips">
-          <div class="player-chip ${viewer === 0 ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--p1)"></span> ${escapeHtml(names[0])}
-          </div>
-          <div class="player-chip ${viewer === 1 ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--p2)"></span> ${escapeHtml(names[1])}
-          </div>
-          <button type="button" class="ghost-btn" id="btn-rules-ito">${s.showRules ? 'Ocultar reglas' : 'Reglas rápidas'}</button>
-          <button type="button" class="ghost-btn" id="btn-restart-ito">Reiniciar</button>
-        </div>
-      </div>
+    <div class="mesa">
+      ${restartButton('btn-restart-ito')}
+      <h2 class="mn-theme">${escapeHtml(theme.t)}</h2>
+      <div class="mn-scale"><span><b>1</b> ${escapeHtml(theme.lo)}</span><i></i><span>${escapeHtml(theme.hi)} <b>100</b></span></div>
 
-      ${s.showRules ? `
-        <div class="panel" style="background:var(--lavender-soft);">
-          <h3 style="margin:0 0 8px;">Reglas oficiales de Mentes en Sintonía</h3>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;font-size:0.86rem;line-height:1.45;">
-            <div><strong>1. Números secretos:</strong> cada uno recibe cartas del 1 al 100 (de 1 carta en ronda 1 hasta 4 cartas en ronda 4).</div>
-            <div><strong>2. Pistas:</strong> según el tema, escribe una pista para cada carta sin decir el número y pulsa <strong>Guardar pista</strong>.</div>
-            <div><strong>3. Ordenar:</strong> cuando estén todas, moved las tarjetas de <strong>menor (izquierda) a mayor (derecha)</strong>.</div>
-            <div><strong>4. Revelar:</strong> girad una a una. Cada carta menor que una anterior resta 1 vida (tenéis 3).</div>
-          </div>
-        </div>
-      ` : ''}
-
-      <div class="ito-theme-card">
-        <div class="label">Tema de la ronda ${s.round}</div>
-        <h3>"${escapeHtml(theme.t)}"</h3>
-        <div class="ito-scale">
-          <span>1 · ${escapeHtml(theme.lo)}</span>
-          <span>100 · ${escapeHtml(theme.hi)}</span>
-        </div>
-      </div>
-
-      ${s.phase === 'won' ? `
-        <div class="end-banner">
-          <div>
-            <h3>Telepatía total</h3>
-            <p>Superasteis las ${MAX_ROUNDS} rondas con ${s.hearts} ${s.hearts === 1 ? 'vida' : 'vidas'} restantes.</p>
-          </div>
-          <button type="button" class="primary-btn" id="btn-play-again">Jugar otra partida</button>
-        </div>
-      ` : ''}
-
-      ${s.phase === 'lost' ? `
-        <div class="end-banner lose">
-          <div>
-            <h3>Sin vidas restantes</h3>
-            <p>Estuvo cerca, mirad abajo todos los números reales de la ronda.</p>
-          </div>
-          <button type="button" class="primary-btn" id="btn-play-again">Reintentar</button>
-        </div>
-      ` : ''}
+      <div class="mn-hearts" title="Vidas">${[0, 1, 2].map(i => `<i class="${i < s.hearts ? '' : 'is-lost'}"></i>`).join('')}<span>Ronda ${s.round} de ${MAX_ROUNDS}</span></div>
 
       ${s.phase === 'clues' ? `
-        <div class="panel">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
-            <div>
-              <h3 style="margin:0;">1. Tus cartas secretas (${escapeHtml(names[viewer])})</h3>
-              <p style="margin:4px 0 0;color:var(--muted);font-size:0.86rem;">
-                Escribe una pista para cada número (sin decir el número) y pulsa <strong>Guardar pista</strong> o Enter.
-              </p>
-            </div>
-            ${!isOnline ? `
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="secondary-btn" style="padding:8px 12px;font-size:0.82rem;" data-switch="${other}">
-                  Pasar a ${escapeHtml(names[other])}
-                </button>
-                <button type="button" class="ghost-btn" id="btn-toggle-num">${showNums ? 'Ocultar números' : 'Ver mis números'}</button>
+        <div class="mn-cards">
+          ${s.hands[viewer].map(c => `
+            <div class="mn-slot ${c.clue ? 'is-done' : ''}">
+              ${numberCard(showNums && c.num)}
+              <div class="mn-clue">
+                <input type="text" maxlength="60" placeholder="Tu pista" data-clue-id="${escapeHtml(c.id)}"
+                  value="${escapeHtml(draftClues.has(c.id) ? draftClues.get(c.id) : c.clue)}" />
+                <button type="button" data-save-clue="${escapeHtml(c.id)}" aria-label="Guardar pista">${c.clue ? '✓' : 'OK'}</button>
               </div>
-            ` : ''}
-          </div>
-
-          <div class="ito-hand">
-            ${s.hands[viewer].map(c => {
-              const displayValue = draftClues.has(c.id) ? draftClues.get(c.id) : c.clue;
-              return `
-                <div class="ito-card-box">
-                  <div style="display:flex;align-items:center;justify-content:space-between;">
-                    <div class="ito-number-badge">${showNums ? c.num : '?'}</div>
-                    <span style="font-size:0.76rem;font-weight:700;color:${c.clue ? 'var(--success)' : 'var(--muted)'};">${c.clue ? 'Pista guardada' : 'Pendiente'}</span>
-                  </div>
-                  <input class="input" type="text" maxlength="60" placeholder="Escribe tu pista..."
-                    data-clue-id="${escapeHtml(c.id)}" value="${escapeHtml(displayValue)}" />
-                  <button type="button" class="secondary-btn" style="padding:8px 12px;font-size:0.84rem;" data-save-clue="${escapeHtml(c.id)}">
-                    ${c.clue ? 'Actualizar pista' : 'Guardar pista'}
-                  </button>
-                </div>
-              `;
-            }).join('')}
-          </div>
-
-          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
-            <div style="font-size:0.84rem;font-weight:700;color:var(--muted);margin-bottom:8px;">
-              Cartas de ${escapeHtml(names[other])} (números siempre ocultos)
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              ${s.hands[other].map((c, idx) => `
-                <div style="background:var(--soft);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:10px;">
-                  <span style="width:32px;height:32px;border-radius:10px;background:#fff;display:grid;place-items:center;font-weight:800;color:var(--muted);">?</span>
-                  <div>
-                    <div style="font-size:0.78rem;font-weight:700;">Carta ${idx + 1}</div>
-                    <div style="font-size:0.76rem;color:${c.clue ? 'var(--success)' : 'var(--muted)'};">
-                      ${c.clue ? `Pista lista: "${escapeHtml(c.clue)}"` : 'Esperando pista...'}
-                    </div>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-
-          <div style="margin-top:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
-            <span style="font-size:0.88rem;color:var(--muted);">
-              Pistas totales listas: <strong>${myDone + otherDone} / ${s.hands[0].length + s.hands[1].length}</strong>
-            </span>
-            <button type="button" class="primary-btn" id="btn-start-order" ${allCluesDone ? '' : 'disabled'}>
-              Ordenar todas las pistas →
-            </button>
-          </div>
+            </div>`).join('')}
         </div>
+        <p class="mesa-hint mn-hint">${allCluesDone ? 'Todas las pistas están listas'
+          : myDone < s.hands[viewer].length ? 'Escribe una pista sin decir el número' : `Falta ${escapeHtml(names[other])}`}
+          ${!isOnline ? `<br />${linkButton('btn-toggle-num', showNums ? 'Tapar números' : 'Ver mis números')} <button type="button" class="mesa-link" data-switch="${other}">Pasar a ${escapeHtml(names[other])}</button>` : ''}</p>
+        ${mesaButton('btn-start-order', 'Ordenar', allCluesDone, 'mn-go')}
       ` : `
-        <div class="panel">
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
-            <div>
-              <h3 style="margin:0;">${s.phase === 'order' ? '2. Ordenad de MENOR (izq) a MAYOR (der)' : '3. Resultado en la línea'}</h3>
-              <p style="margin:4px 0 0;color:var(--muted);font-size:0.86rem;">
-                ${s.phase === 'order' ? 'Mueve las tarjetas con las flechas hasta creer que van en orden ascendente.' : 'Comprobación carta por carta de izquierda a derecha.'}
-              </p>
-            </div>
-            ${s.phase === 'order' ? `<button type="button" class="primary-btn" id="btn-start-reveal">Listos, revelar</button>` : ''}
-            ${s.phase === 'reveal' && s.revealedCount < s.timeline.length ? `
-              <button type="button" class="primary-btn" id="btn-reveal-next">Revelar carta ${s.revealedCount + 1}</button>
-            ` : ''}
-            ${roundDone && s.round < MAX_ROUNDS ? `
-              <button type="button" class="teal-btn" id="btn-next-round">Siguiente ronda (${s.round + 1}/${MAX_ROUNDS}) →</button>
-            ` : ''}
-          </div>
-
-          <div class="ito-timeline">
-            ${s.timeline.map((c, i) => {
-              const showAllFinal = s.phase === 'won' || s.phase === 'lost';
-              const revealed = showAllFinal || i < s.revealedCount;
-              const ok = i < s.revealedCount ? s.revealResults[i] : null;
-              const cls = i < s.revealedCount ? (ok ? 'revealed-ok' : 'revealed-bad') : '';
-              return `
-                <div class="ito-order-card ${cls}">
-                  <span style="font-size:0.75rem;font-weight:700;color:${c.owner === 0 ? 'var(--p1)' : 'var(--p2)'};">${escapeHtml(names[c.owner])}</span>
-                  <div class="ito-number-badge" style="width:46px;height:46px;font-size:1.3rem;">${revealed && c.num ? c.num : '?'}</div>
-                  <div style="font-size:0.88rem;line-height:1.35;min-height:38px;">"${escapeHtml(c.clue)}"</div>
-                  ${s.phase === 'order' ? `
-                    <div class="order-arrows">
-                      <button type="button" class="mini-btn" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>←</button>
-                      <button type="button" class="mini-btn" data-move="${i}" data-dir="1" ${i === s.timeline.length - 1 ? 'disabled' : ''}>→</button>
-                    </div>
-                  ` : `<span style="font-size:0.78rem;font-weight:700;">${i < s.revealedCount ? (ok ? 'En orden' : 'Fuera de orden') : (showAllFinal ? 'Número real' : 'Oculta')}</span>`}
-                </div>
-              `;
-            }).join('')}
-          </div>
+        <div class="mn-cards is-line n${s.timeline.length}">
+          ${s.timeline.map((c, i) => {
+            const shown = i < s.revealedCount || s.phase === 'won' || s.phase === 'lost';
+            const cls = i < s.revealedCount ? (s.revealResults[i] ? 'is-ok' : 'is-bad') : '';
+            return `<div class="mn-slot ${cls}">
+              ${numberCard(shown && c.num, c.clue)}
+              ${s.phase === 'order' ? `<div class="mn-arrows">
+                <button type="button" data-move="${i}" data-dir="-1" aria-label="Mover a la izquierda" ${i === 0 ? 'disabled' : ''}>‹</button>
+                <button type="button" data-move="${i}" data-dir="1" aria-label="Mover a la derecha" ${i === s.timeline.length - 1 ? 'disabled' : ''}>›</button>
+              </div>` : ''}
+            </div>`;
+          }).join('')}
         </div>
+        <p class="mesa-hint mn-hint">${s.phase === 'order' ? 'Ordenadlas de menor a mayor' : roundDone ? 'Ronda superada' : s.phase === 'reveal' ? '¿Van en orden?' : ''}</p>
+        ${s.phase === 'order' ? mesaButton('btn-start-reveal', 'Revelar', true, 'mn-go') : ''}
+        ${s.phase === 'reveal' && s.revealedCount < s.timeline.length ? mesaButton('btn-reveal-next', 'Siguiente', true, 'mn-go') : ''}
+        ${roundDone && s.round < MAX_ROUNDS ? mesaButton('btn-next-round', 'Seguir', true, 'mn-go') : ''}
+        ${s.phase === 'won' || s.phase === 'lost' ? `
+          <p class="mesa-hint mn-result">${s.phase === 'won' ? `¡Telepatía total! Os sobran ${s.hearts} vida${s.hearts === 1 ? '' : 's'}` : 'Sin vidas: así eran los números'}</p>
+          ${mesaButton('btn-play-again', 'Otra vez', true, 'mn-go')}` : ''}
       `}
     </div>
   `;
 
-  // Restore focus if the player was actively typing a clue when partner updated state
-  if (focusedClueId) {
-    const restoredInput = container.querySelector(`[data-clue-id="${CSS.escape ? CSS.escape(focusedClueId) : focusedClueId}"]`);
-    if (restoredInput) {
-      restoredInput.focus();
-      if (selectionPos !== null) {
-        try { restoredInput.setSelectionRange(selectionPos, selectionPos); } catch {}
-      }
-    }
-  }
-
-  container.querySelector('#btn-rules-ito')?.addEventListener('click', () => dispatch({ type: 'toggleRules' }));
   container.querySelector('#btn-restart-ito')?.addEventListener('click', () => { draftClues.clear(); restart(); });
   container.querySelector('#btn-play-again')?.addEventListener('click', () => { draftClues.clear(); restart(); });
 

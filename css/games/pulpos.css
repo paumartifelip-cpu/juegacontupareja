@@ -1,0 +1,49 @@
+/* Pulpos: mapa pirata */
+body[data-game='pulpos'] { --scene: url('../assets/arte/mesa/pulpos.webp'); --txt: #fbe9c6; --halo: 0 2px 6px #1c0d05; --btn: url('../../assets/arte/mesa/pulpos-boton.webp'); }
+.pl-map { --x: -170; --w: 800; --h: 800; box-sizing: border-box; display: grid; grid-template: repeat(10, 1fr) / repeat(10, 1fr); padding: calc(52 * var(--u)); background: url('../../assets/arte/mesa/pulpos-mapa.webp') center / 100% 100% no-repeat; }
+.mesa .pulpo-cell { position: relative; min-width: 0; min-height: 0; border: 1px solid rgba(110, 66, 24, 0.35); }
+.pulpo-cell.lake { border: 0; background: url('../../assets/arte/mesa/pulpos-remolino.webp') 0 0 / 200% 200%; }
+.mesa .pulpo-cell.target { background: rgba(255, 207, 74, 0.55); box-shadow: inset 0 0 0 calc(4 * var(--u)) #e0902a; }
+.pulpo-cell.occupied { background: url('../../assets/arte/mesa/pulpos-ficha0.webp') center / 96% 96% no-repeat !important; }
+.pulpo-cell.occupied { clip-path: inset(3% round 20%); }
+.pulpo-cell.occupied:is(.selected, .attack-target) { clip-path: none; }
+.pulpo-cell.occupied.o1 { background-image: url('../../assets/arte/mesa/pulpos-ficha1.webp') !important; }
+.pulpo-cell img { position: absolute; inset: 12%; width: 76%; height: 76%; }
+.pulpo-cell b { position: absolute; left: 10%; top: 8%; font-size: calc(19 * var(--u)); line-height: 1; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.pulpo-cell.selected, .pulpo-cell.attack-target { z-index: 2; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 calc(9 * var(--u)) #ffe08a); }
+.pulpo-cell.selected { transform: scale(1.12); }
+.pulpo-cell.just-moved { z-index: 3; animation: pulpoSlide 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.pulpo-cell.just-impact { animation: pulpoImpact 0.72s ease; }
+.pulpo-cell.origin-ghost { animation: ghostFade 1.3s ease forwards; }
+.pl-portrait { --x: 470; --y: -130; --w: 310; --h: 310; display: grid; place-items: center; background: url('../../assets/arte/mesa/pulpos-medallon.webp') center / contain no-repeat; }
+.pl-portrait img { width: 66%; height: 66%; }
+.pl-name { --x: 470; --y: 48; --w: 400; --h: 112; display: grid; place-items: center; padding-bottom: calc(14 * var(--u)); box-sizing: border-box; font-size: calc(28 * var(--u)); color: #3d2410; background: url('../../assets/arte/mesa/pulpos-cinta.webp') center / 100% 100% no-repeat; }
+.pl-hint { --x: 470; --y: 135; --w: 340; }
+.pl-go { --x: 470; --y: 218; --w: 250; --h: 88; }
+.pl-extra { --x: 470; --y: 276; white-space: nowrap; }
+.pl-sign { --x: 355; --y: 342; --w: 218; --h: 98; background-image: url('../../assets/arte/mesa/pulpos-placa0.webp'); }
+.pl-sign.p1 { --x: 592; background-image: url('../../assets/arte/mesa/pulpos-placa1.webp'); }
+.pl-battle { display: flex; gap: 34px; }
+.pl-battle div { display: grid; justify-items: center; gap: 2px; }
+.pl-battle span { display: grid; place-items: center; width: 150px; height: 150px; background: url('../../assets/arte/mesa/pulpos-ficha0.webp') center / 104% 104%; clip-path: inset(1% round 20%); }
+.pl-battle span.o1 { background-image: url('../../assets/arte/mesa/pulpos-ficha1.webp'); }
+.pl-battle img { width: 78%; height: 78%; }
+.mesa-end .pl-battle b { font-size: 1.15rem; }
+@keyframes pulpoSlide {
+  0% { transform: translate(var(--sx, 0%), var(--sy, 0%)) scale(1.12); }
+  70% { transform: translate(0, 0) scale(1.06); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes pulpoImpact {
+  0%, 100% { transform: translateX(0) scale(1); }
+  20% { transform: translateX(-6px) scale(1.07); }
+  45% { transform: translateX(6px) scale(1.05); }
+  70% { transform: translateX(-3px) scale(1.02); }
+}
+@keyframes ghostFade {
+  0% { transform: scale(1.2); opacity: 0.9; }
+  100% { transform: scale(0.4); opacity: 0.2; }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .pl-map { --w: 750; --h: 750; padding: calc(34 * var(--u)); order: 0; } .pl-sign { --w: 340; --h: 130; order: 1; } .pl-portrait { --w: 200; --h: 200; order: 2; } .pl-name { --w: 440; order: 2; } .pl-hint { order: 3; } .pl-go { --w: 340; --h: 120; order: 4; } .pl-extra { order: 5; }
+}

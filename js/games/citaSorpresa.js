@@ -1,5 +1,6 @@
 // Cita Sorpresa — Cooperativo de dados en silencio (reglas oficiales tipo Sky Team, cero emojis)
-import { escapeHtml, uid } from '../utils.js?v=17';
+import { restartButton, endCard, mesaButton, linkButton } from '../mesa.js';
+import { escapeHtml, uid } from '../utils.js';
 
 const OBSTACLE_LABELS = {
   4: ['Llaves perdidas'],
@@ -124,7 +125,7 @@ function resolveRound(s) {
   log.push(`Balance (${s.slots.axisP0} vs ${s.slots.axisP1}): ${s.axis === 0 ? 'equilibrado (0)' : (s.axis > 0 ? `+${s.axis} estrés` : `${s.axis} calma excesiva`)}.`);
   if (s.axis <= -3 || s.axis >= 3) {
     s.phase = 'lost';
-    s.endReason = 'El estrés se disparó y la noche se descontroló (balance en +-3).';
+    s.endReason = 'El estrés se disparó y la noche se descontroló (balance en ±3).';
     s.roundLog = log;
     return 'oops';
   }
@@ -225,10 +226,14 @@ function resolveRound(s) {
   s.slots.radioP0 = false;
   s.slots.radioP1 = [false, false];
   s.localReveal = [false, false];
-  log.push(`Faltan ${(8 - s.round) * 10} min. Hablad el plan y luego tirad dados.`);
+  log.push(`Faltan ${(7 - s.round) * 10} min. Hablad el plan y luego tirad dados.`);
   s.roundLog = log;
   return 'dice';
 }
+
+const isDieIndex = (i) => Number.isInteger(i) && i >= 0 && i <= 3;
+
+export const getActor = (s) => s.turn;
 
 export function applyAction(prev, action, actorIndex) {
   const s = structuredClone(prev);
@@ -262,7 +267,7 @@ export function applyAction(prev, action, actorIndex) {
   if (action.type === 'coffeeMod') {
     if (s.coffee <= 0) return { state: s };
     const { dieIndex, delta } = action;
-    if (dieIndex < 0 || dieIndex > 3 || (delta !== 1 && delta !== -1)) return { state: s };
+    if (!isDieIndex(dieIndex) || (delta !== 1 && delta !== -1)) return { state: s };
     if (s.used[actorIndex][dieIndex]) return { state: s };
     const nextVal = s.dice[actorIndex][dieIndex] + delta;
     if (nextVal < 1 || nextVal > 6) return { state: s, toast: 'Un dado no puede pasar de 1 ni de 6.' };
@@ -284,7 +289,7 @@ export function applyAction(prev, action, actorIndex) {
 
   if (action.type === 'place') {
     const { dieIndex, slot } = action;
-    if (typeof slot !== 'string' || dieIndex < 0 || dieIndex > 3) return { state: s };
+    if (typeof slot !== 'string' || !isDieIndex(dieIndex)) return { state: s };
     if (s.used[actorIndex][dieIndex]) return { state: s };
 
     const mandatoryOnly = mustPlayMandatoryOnly(s, actorIndex);
@@ -356,6 +361,7 @@ export function applyAction(prev, action, actorIndex) {
     if (!ok) return { state: s };
 
     s.used[actorIndex][dieIndex] = true;
+    s.localReveal = [false, false]; // en el mismo dispositivo, los dados se tapan al pasar el turno
     const allDone = s.used[0].every(Boolean) && s.used[1].every(Boolean);
     if (allDone) {
       const resSound = resolveRound(s);
@@ -372,6 +378,10 @@ export function applyAction(prev, action, actorIndex) {
 
 let uiSelectedDie = null;
 let lastGameUid = null;
+
+const icon = (name) => `<img src="assets/arte/cita/${name}.webp" alt="" />`;
+const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+const pips = (v) => PIPS[v].map(n => `<i style="grid-area:${Math.ceil(n / 3)}/${(n - 1) % 3 + 1};"></i>`).join('');
 
 export function renderGame(container, s, ctx) {
   if (s.uid && s.uid !== lastGameUid) {
@@ -392,8 +402,6 @@ export function renderGame(container, s, ctx) {
   const brakeLvl = getBrakeLevel(s.slots.calm);
   const nextPrep = getNextPrepIndex(s.slots.prep);
   const nextCalm = getNextCalmIndex(s.slots.calm);
-  const totalObs = s.obstacles.reduce((a, b) => a + b, 0);
-  const minsLeft = (8 - s.round) * 10;
   const mandatoryOnly = s.phase === 'place' && mustPlayMandatoryOnly(s, active);
 
   const canSlot = (slot) => {
@@ -413,216 +421,72 @@ export function renderGame(container, s, ctx) {
     return false;
   };
 
-  const renderTray = (pIdx) => {
-    const isMine = isOnline ? pIdx === myIndex : s.localReveal[pIdx];
-    const roleLabel = pIdx === 0 ? 'Plan' : 'Flow';
-    const isTurn = s.phase === 'place' && s.turn === pIdx;
-    return `
-      <div class="panel cita-player-panel ${isTurn ? 'cita-turn-glow' : ''}">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">${roleLabel} · ${escapeHtml(names[pIdx])}</h3>
-          ${!isOnline && s.phase === 'place' ? `<button class="mini-btn" data-reveal="${pIdx}">${s.localReveal[pIdx] ? 'Ocultar' : 'Ver dados'}</button>` : ''}
-        </div>
-        <p style="margin:6px 0 0;font-size:0.83rem;color:var(--muted);">
-          ${s.phase === 'discuss'
-            ? 'Hablad el plan antes de lanzar.'
-            : isTurn
-              ? (mandatoryOnly ? 'Tu turno: debes cubrir Balance o Ritmo obligatorio.' : 'Tu turno: elige un dado y una casilla.')
-              : 'Esperando turno del otro jugador.'}
-        </p>
-        <div class="dice-tray">
-          ${s.dice[pIdx].map((v, i) => {
-            const used = s.used[pIdx][i];
-            const selected = isTurn && canAct && uiSelectedDie === i && !used;
-            if (s.phase === 'discuss') return `<div class="die hidden-die">-</div>`;
-            if (!isMine && !used) return `<div class="die hidden-die" title="Dado oculto">?</div>`;
-            return `<button type="button" class="die ${pIdx === 0 ? 'p1' : 'p2'} ${used ? 'used' : ''} ${selected ? 'selected' : ''}"
-              data-die-p="${pIdx}" data-die-i="${i}" ${(!isTurn || !canAct || used || !isMine) ? 'disabled' : ''}>${v}</button>`;
-          }).join('')}
-        </div>
-
-        ${isTurn && canAct && isMine ? `
-          <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;">
-            ${myVal !== null && s.coffee > 0 ? `
-              <button type="button" class="mini-btn" id="btn-coffee-minus" ${myVal <= 1 ? 'disabled' : ''}>Café -1</button>
-              <button type="button" class="mini-btn" id="btn-coffee-plus" ${myVal >= 6 ? 'disabled' : ''}>Café +1</button>
-            ` : ''}
-            ${s.rerolls > 0 ? `
-              <button type="button" class="mini-btn" id="btn-reroll-all">Relanzar (${s.rerolls})</button>
-            ` : ''}
-          </div>
-        ` : ''}
-
-        <div style="margin-top:10px;font-size:0.78rem;color:var(--muted);">
-          ${pIdx === 0 ? 'Solo Plan: Look (3) y Calma (2, 4, 6).' : 'Solo Flow: Preparativos (4 en orden) y 2 Radios.'}
-        </div>
-      </div>
-    `;
-  };
-
-  const lookMeta = [['look0', '1-2', 'Ropa'], ['look1', '3-4', 'Perfume'], ['look2', '5-6', 'Regalo']];
-  const prepMeta = [['1-2', 'Reserva'], ['2-3', 'Playlist'], ['4-5', 'Mensaje'], ['5-6', 'Abrigos']];
+  const viewer = isOnline ? myIndex : active;
+  const box = (slot, cls, value, label, owner) => `
+    <button type="button" class="ct-box ${cls} ${value === null && canSlot(slot) && owner === `o${active}` ? 'is-open' : ''}" data-slot="${slot}">
+      ${value !== null ? `<span class="ct-die ${owner}">${pips(value)}</span>` : ''}${label ? `<small>${label}</small>` : ''}
+    </button>`;
+  const extra = (slot, cls, art, label) => `
+    <button type="button" class="ct-item ${cls} ${canSlot(slot) ? 'is-open' : ''}" data-slot="${slot}">${art}<small>${label}</small></button>`;
+  const goal = (slot, art, need, done, open) => `
+    <button type="button" class="ct-item ${done ? 'is-done' : ''} ${open ? 'is-open' : ''}" data-slot="${slot}" title="${need}">${icon(art)}<small>${done ? 'Listo' : need}</small></button>`;
+  // Plan pone el look y la calma; Flow, los preparativos
+  const goals = (p) => p === 0
+    ? [['ropa', '1 o 2'], ['perfume', '3 o 4'], ['regalo', '5 o 6']].map(([art, need], i) => goal(`look${i}`, art, need, s.slots.look[i], canSlot(`look${i}`))).join('')
+      + [2, 4, 6].map((need, i) => goal(i === nextCalm ? 'calm' : '', 'calma', `un ${need}`, s.slots.calm[i], i === nextCalm && canSlot('calm'))).join('')
+    : [['reserva', '1 o 2'], ['playlist', '2 o 3'], ['mensaje', '4 o 5'], ['abrigos', '5 o 6']].map(([art, need], i) =>
+      goal(i === nextPrep ? 'prep' : '', art, need, s.slots.prep[i], i === nextPrep && canSlot('prep'))).join('');
 
   container.innerHTML = `
-    <div class="game-shell">
-      <div class="game-header">
-        <div class="game-status-line">
-          Ronda <strong>${s.round}/7</strong> · Faltan <strong>${minsLeft} min</strong> · Imprevistos: <strong>${totalObs}</strong> · Café: <strong>${s.coffee}/3</strong> · Relanzar: <strong>${s.rerolls}/3</strong>
-        </div>
-        <div class="player-chips">
-          <button type="button" class="ghost-btn" id="btn-rules-cita">${s.showRules ? 'Ocultar reglas' : 'Reglas rápidas'}</button>
-          <button type="button" class="ghost-btn" id="btn-restart-cita">Reiniciar</button>
-        </div>
+    <div class="mesa">
+      ${restartButton('btn-restart-cita')}
+      <div class="ct-round">Ronda ${s.round} de 7</div>
+
+      <div class="ct-road">
+        ${[6, 5, 4, 3, 2, 1, 0].map(d => `<div class="${s.distance === d ? 'is-here' : ''}" title="${(s.obstacles[d] && OBSTACLE_LABELS[d] || []).join(', ')}">
+          ${s.distance === d ? icon('taxi') : ''}${s.obstacles[d] ? `<span>${icon('imprevisto').repeat(s.obstacles[d])}</span>` : ''}</div>`).join('')}
       </div>
 
-      ${s.showRules ? `
-        <div class="panel" style="background:var(--terra-soft);">
-          <h3 style="margin:0 0 8px;">Reglas oficiales de Cita Sorpresa</h3>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;font-size:0.86rem;line-height:1.45;">
-            <div><strong>1. Charla y silencio:</strong> hablad el plan antes de tirar. Después de lanzar los dados, no digáis los números.</div>
-            <div><strong>2. Balance y Ritmo:</strong> obligatorios en cada ronda. Balance en +-3 es derrota; en ronda 7 debe acabar en 0.</div>
-            <div><strong>3. Imprevistos:</strong> coloca un dado de valor X en Radio para despejar el obstáculo a X tramos.</div>
-            <div><strong>4. Para ganar (ronda 7):</strong> llegar al tramo 0 con Balance 0, Look (3/3), Preparativos (4/4), 0 imprevistos y Ritmo &lt;= Calma.</div>
-          </div>
-        </div>
-      ` : ''}
+      <div class="ct-gauge" title="Equilibrio: si llega al extremo, perdéis"><i style="rotate:${s.axis * 26}deg;"></i></div>
+      ${box('axis', 'ct-axis0', s.slots.axisP0, 'Equilibrio', 'o0')}
+      ${box('axis', 'ct-axis1', s.slots.axisP1, '', 'o1')}
+      ${box('engine', 'ct-eng0', s.slots.engP0, 'Ritmo', 'o0')}
+      ${box('engine', 'ct-eng1', s.slots.engP1, '', 'o1')}
+      <p class="ct-note">Entre los dos: hasta ${blue} no avanza,<br />de ${blue + 1} a ${orange} avanza 1, más avanza 2</p>
+      ${extra('coffee', 'ct-coffee', icon('cafe'), `Café ${s.coffee}/3`)}
+      ${extra('radio', 'ct-radio', icon('imprevisto'), myVal !== null && canSlot('radio') ? (s.distance - (myVal - 1) >= 0 ? 'Quita esta nube' : 'Sin efecto') : 'Quitar nube')}
 
-      ${s.phase === 'discuss' ? `
-        <div class="end-banner">
+      <div class="ct-goals">${goals(viewer)}</div>
+
+      ${[viewer, 1 - viewer].map((p, i) => `
+        <div class="ct-name ${i ? 'is-mate' : 'is-me'} ${s.phase === 'place' && s.turn === p ? 'is-turn' : ''}">${escapeHtml(names[p])}</div>
+        <div class="ct-dice ${i ? 'is-mate' : 'is-me'}">${s.dice[p].map((v, d) => {
+          const used = s.used[p][d];
+          const mineToSee = isOnline ? p === myIndex : s.localReveal[p];
+          if (s.phase === 'discuss' || (!mineToSee && !used)) return `<span class="ct-die o${p} is-hidden">?</span>`;
+          const usable = s.turn === p && canAct && !used && mineToSee;
+          return `<button type="button" class="ct-die o${p} ${used ? 'is-used' : ''} ${usable && uiSelectedDie === d ? 'is-on' : ''}" data-die-p="${p}" data-die-i="${d}" ${usable ? '' : 'disabled'} aria-label="${v}">${pips(v)}</button>`;
+        }).join('')}</div>`).join('')}
+      <div class="ct-mate-goals">${goals(1 - viewer)}</div>
+
+      <div class="ct-action">
+        ${s.phase === 'discuss' ? `
+          <p class="mesa-hint">${s.round === 1 ? 'Hablad el plan. Después, silencio' : escapeHtml(s.roundLog[s.roundLog.length - 1] || 'Hablad el plan')}</p>
+          ${mesaButton('btn-roll-start', 'Tirar')}
+        ` : s.phase === 'place' ? `
+          <p class="mesa-hint">${!canAct ? `Juega ${escapeHtml(names[active])}` : myVal !== null ? 'Ponlo en un sitio iluminado' : mandatoryOnly ? 'Te falta Equilibrio o Ritmo' : 'Elige un dado'}</p>
           <div>
-            <h3>Fase de charla — Ronda ${s.round} (${minsLeft} min)</h3>
-            <p>Acordad vuestro plan antes de lanzar. Después, silencio total.</p>
-          </div>
-          <button class="primary-btn" id="btn-roll-start">Tirar dados en secreto</button>
-        </div>
-      ` : ''}
-
-      ${s.phase === 'won' ? `
-        <div class="end-banner">
-          <div>
-            <h3>Cita Sorpresa completada</h3>
-            <p>${escapeHtml(s.endReason)}</p>
-          </div>
-          <button class="primary-btn" id="btn-play-again">Otra cita</button>
-        </div>
-      ` : ''}
-
-      ${s.phase === 'lost' ? `
-        <div class="end-banner lose">
-          <div>
-            <h3>Plan truncado</h3>
-            <p>${escapeHtml(s.endReason)}</p>
-          </div>
-          <button class="primary-btn" id="btn-play-again">Volver a intentarlo</button>
-        </div>
-      ` : ''}
-
-      <div class="sky-layout">
-        ${renderTray(0)}
-
-        <div class="panel cockpit-meter">
-          <div>
-            <div class="slot-label" style="margin-bottom:6px;">Ruta al restaurante (6 = casa, 0 = mesa reservada)</div>
-            <div class="track-row">
-              ${[6,5,4,3,2,1,0].map(d => {
-                const obs = s.obstacles[d];
-                return `
-                  <div class="track-cell ${s.distance === d ? 'active' : ''} ${obs > 0 ? 'danger' : ''}" title="${obs > 0 ? (OBSTACLE_LABELS[d] || []).join(', ') : ''}">
-                    <div>${d === 0 ? 'META' : d}</div>
-                    ${obs > 0 ? `<div style="font-size:0.65rem;">${obs} imp</div>` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <div>
-            <div class="slot-label" style="margin-bottom:6px;">Balance Elegancia / Estrés (ronda 7 debe ser 0)</div>
-            <div class="axis-bar">
-              ${[-3,-2,-1,0,1,2,3].map(n => `
-                <div class="axis-cell ${n === 0 ? 'center' : ''} ${Math.abs(n) === 3 ? 'crash' : ''} ${s.axis === n ? 'active' : ''}">
-                  ${n === 0 ? '0' : (n > 0 ? `+${n}` : n)}
-                </div>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="slot-label" style="text-align:center;">
-            Ritmo: &lt;= <strong>${blue}</strong> avanza 0 · ${blue + 1}-${orange} avanza 1 · &gt; <strong>${orange}</strong> avanza 2
-          </div>
-
-          <div class="slot-grid">
-            <button type="button" class="cockpit-slot ${s.slots.axisP0 !== null && s.slots.axisP1 !== null ? 'filled' : ''} ${canSlot('axis') ? 'can-place' : ''}" data-slot="axis">
-              <span class="slot-label">Balance (Obligatorio)</span>
-              <strong>${s.slots.axisP0 !== null ? s.slots.axisP0 : '-'} / ${s.slots.axisP1 !== null ? s.slots.axisP1 : '-'}</strong>
-            </button>
-            <button type="button" class="cockpit-slot ${s.slots.engP0 !== null && s.slots.engP1 !== null ? 'filled' : ''} ${canSlot('engine') ? 'can-place' : ''}" data-slot="engine">
-              <span class="slot-label">Ritmo (Obligatorio)</span>
-              <strong>${s.slots.engP0 !== null ? s.slots.engP0 : '-'} + ${s.slots.engP1 !== null ? s.slots.engP1 : '-'}</strong>
-            </button>
-            <button type="button" class="cockpit-slot ${canSlot('coffee') ? 'can-place' : ''}" data-slot="coffee">
-              <span class="slot-label">Café (+1 / -1)</span>
-              <strong>${s.coffee}/3 (${s.slots.coffeeSlots.filter(x => !x).length} libres)</strong>
-            </button>
-            <button type="button" class="cockpit-slot ${canSlot('radio') ? 'can-place' : ''}" data-slot="radio">
-              <span class="slot-label">Despejar imprevisto</span>
-              <strong>${myVal !== null ? `Tramo ${Math.max(0, s.distance - (myVal - 1))}` : 'Dado X'}</strong>
-            </button>
-          </div>
-
-          <div>
-            <div class="slot-label" style="margin-bottom:6px;">Look perfecto · Plan (${s.slots.look.filter(Boolean).length}/3)</div>
-            <div class="track-row">
-              ${lookMeta.map(([k, rng, lbl], i) => `
-                <button type="button" class="cockpit-slot ${s.slots.look[i] ? 'filled' : ''} ${canSlot(k) ? 'can-place' : ''}" style="min-height:56px;flex:1;" data-slot="${k}">
-                  <span class="slot-label">${lbl} (${rng})</span>
-                  <strong>${s.slots.look[i] ? 'OK' : '-'}</strong>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div>
-            <div class="slot-label" style="margin-bottom:6px;">Preparativos en orden · Flow (${s.slots.prep.filter(Boolean).length}/4)</div>
-            <div class="track-row">
-              ${prepMeta.map(([rng, lbl], i) => {
-                const isNext = i === nextPrep;
-                return `
-                  <button type="button" class="cockpit-slot ${s.slots.prep[i] ? 'filled' : ''} ${isNext && canSlot('prep') ? 'can-place' : ''}" style="min-height:56px;flex:1;" data-slot="${isNext ? 'prep' : ''}">
-                    <span class="slot-label">${lbl} (${rng})</span>
-                    <strong>${s.slots.prep[i] ? 'OK' : isNext ? 'Sig' : 'Bloq'}</strong>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <div>
-            <div class="slot-label" style="margin-bottom:6px;">Calma final en orden · Plan (Nivel ${brakeLvl}/6)</div>
-            <div class="track-row">
-              ${[2, 4, 6].map((req, i) => {
-                const isNext = i === nextCalm;
-                return `
-                  <button type="button" class="cockpit-slot ${s.slots.calm[i] ? 'filled' : ''} ${isNext && canSlot('calm') ? 'can-place' : ''}" style="min-height:56px;flex:1;" data-slot="${isNext ? 'calm' : ''}">
-                    <span class="slot-label">Exacto ${req}</span>
-                    <strong>${s.slots.calm[i] ? 'OK' : isNext ? 'Sig' : 'Bloq'}</strong>
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="cockpit-log">
-            ${s.roundLog.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
-          </div>
-        </div>
-
-        ${renderTray(1)}
+            ${!isOnline ? `<button type="button" class="mesa-link" data-reveal="${active}">${s.localReveal[active] ? 'Tapar dados' : 'Ver mis dados'}</button>` : ''}
+            ${canAct && myVal !== null && s.coffee > 0 ? `${linkButton('btn-coffee-minus', 'Café −1', myVal > 1)}${linkButton('btn-coffee-plus', 'Café +1', myVal < 6)}` : ''}
+            ${canAct && myVal === null && s.rerolls > 0 && (isOnline || s.localReveal[active]) ? linkButton('btn-reroll-all', 'Volver a tirar') : ''}
+          </div>` : ''}
       </div>
+
+      ${s.phase === 'won' ? endCard('¡Cita conseguida!', [escapeHtml(s.endReason)], 'btn-play-again', 'Otra cita') : ''}
+      ${s.phase === 'lost' ? endCard('No ha podido ser', [escapeHtml(s.endReason)], 'btn-play-again', 'Otra vez') : ''}
     </div>
   `;
 
-  container.querySelector('#btn-rules-cita')?.addEventListener('click', () => dispatch({ type: 'toggleRules' }));
   container.querySelector('#btn-restart-cita')?.addEventListener('click', () => { uiSelectedDie = null; restart(); });
   container.querySelector('#btn-play-again')?.addEventListener('click', () => { uiSelectedDie = null; restart(); });
   container.querySelector('#btn-roll-start')?.addEventListener('click', () => dispatch({ type: 'rollDice' }));

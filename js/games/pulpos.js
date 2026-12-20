@@ -1,5 +1,6 @@
 // Pulpos — Reglas oficiales completas de Stratego (10x10, 40 piezas por bando, 2 lagos 2x2, colocación secreta, cero emojis)
-import { escapeHtml, uid } from '../utils.js?v=17';
+import { playerSign, restartButton, endCard, mesaButton, linkButton } from '../mesa.js';
+import { escapeHtml, uid } from '../utils.js';
 
 const SIZE = 10;
 
@@ -11,10 +12,13 @@ function isLake(x, y) {
   return LAKES.has(`${x},${y}`);
 }
 
+const art = (type) => `assets/arte/pulpos/${type}.webp`;
+const typeByName = (name = '') => Object.keys(PIECE_INFO).find(k => k !== '?' && name.includes(PIECE_INFO[k].name)) || 'oculto';
+
 export const PIECE_INFO = {
   '?': { rank: 0,  name: 'Pieza oculta', short: '?',  movable: false },
-  P:   { rank: 0,  name: 'Perla',        short: 'P',  movable: false, img: 'assets/pulpo-perla.jpg' },
-  B:   { rank: 0,  name: 'Bomba',        short: 'B',  movable: false, img: 'assets/pulpo-bomba.jpg' },
+  P:   { rank: 0,  name: 'Perla',        short: 'P',  movable: false },
+  B:   { rank: 0,  name: 'Bomba',        short: 'B',  movable: false },
   1:   { rank: 1,  name: 'Espía',        short: '1',  movable: true },
   2:   { rank: 2,  name: 'Explorador',   short: '2',  movable: true },
   3:   { rank: 3,  name: 'Desactivador', short: '3',  movable: true },
@@ -152,6 +156,8 @@ function resolveBattle(attacker, defender) {
   return { winner: 'tie', text: `Empate (${ra} vs ${rd}): ambos pulpos caen.` };
 }
 
+export const getActor = (s) => (s.phase === 'setup' ? s.setupViewer ?? 0 : s.turn);
+
 export function applyAction(prev, action, actorIndex) {
   const s = structuredClone(prev);
 
@@ -175,6 +181,7 @@ export function applyAction(prev, action, actorIndex) {
         return { state: s, sound: 'win' };
       }
       s.turn = nextTurn;
+      s.localReveal = [false, false];
     }
     return { state: s, sound: 'click' };
   }
@@ -187,6 +194,7 @@ export function applyAction(prev, action, actorIndex) {
       return { state: s, sound: 'flip' };
     }
     if (action.type === 'swap') {
+      if (s.ready?.[actorIndex]) return { state: s };
       const { ax, ay, bx, by } = action;
       const pa = s.board[ay]?.[ax];
       const pb = s.board[by]?.[bx];
@@ -207,7 +215,7 @@ export function applyAction(prev, action, actorIndex) {
       }
       s.phase = 'playing';
       s.turn = 0;
-      s.localReveal = [true, false];
+      s.localReveal = [false, false];
       s.lastLog = 'Batalla iniciada. Pulsa uno de tus pulpos para moverlo.';
       return { state: s, sound: 'dice' };
     }
@@ -266,6 +274,7 @@ export function applyAction(prev, action, actorIndex) {
     }
 
     s.turn = nextTurn;
+    s.localReveal = [false, false];
     return { state: s, sound: 'place' };
   }
 
@@ -275,6 +284,14 @@ export function applyAction(prev, action, actorIndex) {
 let uiSel = null;
 let lastAnimatedTs = 0;
 let lastGameUid = null;
+
+const PIECE_HELP = {
+  P: 'Si la pierdes, pierdes la partida.',
+  B: 'No se mueve. Solo la quita el 3.',
+  1: 'Vence al 10 si ataca primero.',
+  2: 'Avanza en línea recta lo que quiera.',
+  3: 'Desactiva las bombas.',
+};
 
 export function renderGame(container, s, ctx) {
   if (s.uid && s.uid !== lastGameUid) {
@@ -314,121 +331,54 @@ export function renderGame(container, s, ctx) {
     return t;
   };
 
-  const pearlSvg = `<svg viewBox="0 0 36 36" width="26" height="26" fill="none"><path d="M5 24c1-8 6-14 13-14s12 6 13 14c-4 3-8 4-13 4s-9-1-13-4Z" fill="#f4d150"/><circle cx="18" cy="20" r="6.5" fill="#fff"/></svg>`;
+
+  const sel = uiSel ? s.board[uiSel.y][uiSel.x] : null;
 
   container.innerHTML = `
-    <div class="game-shell">
-      <div class="game-header">
-        <div class="game-status-line">${escapeHtml(s.lastLog)}</div>
-        <div class="player-chips">
-          <div class="player-chip ${active === 0 && s.status === 'playing' && !isSetup ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--terra)"></span> ${escapeHtml(names[0])} (${countLeft(0)})
-          </div>
-          <div class="player-chip ${active === 1 && s.status === 'playing' && !isSetup ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--cobalt)"></span> ${escapeHtml(names[1])} (${countLeft(1)})
-          </div>
-          ${!isOnline && !isSetup ? `<button type="button" class="ghost-btn" id="btn-reveal-pulpo">${s.localReveal[active] ? 'Ocultar' : 'Ver mis piezas'}</button>` : ''}
-          <button type="button" class="ghost-btn" id="btn-restart-pulpo">Reiniciar</button>
-        </div>
+    <div class="mesa">
+      ${restartButton('btn-restart-pulpo')}
+      <div class="pl-map">
+        ${s.board.map((row, y) => row.map((p, x) => {
+          if (isLake(x, y)) return `<div class="pulpo-cell lake" style="background-position:${x % 2 ? 100 : 0}% ${y % 2 ? 100 : 0}%;" title="Remolino: no se puede pasar"></div>`;
+          const isTarget = moveTargets.has(`${x},${y}`);
+          const isSel = uiSel && uiSel.x === x && uiSel.y === y;
+          const lm = !isSetup && isNewMove ? s.lastMove : null;
+          if (!p) return `<button type="button" class="pulpo-cell empty ${isTarget ? 'target' : ''} ${lm && lm.fx === x && lm.fy === y ? 'origin-ghost' : ''}" data-px="${x}" data-py="${y}" ${isTarget ? '' : 'disabled'}></button>`;
+          const info = PIECE_INFO[p.type] || PIECE_INFO['?'];
+          const showFace = p.type !== '?' && (p.owner === viewer || p.revealed || s.status === 'finished');
+          const isDest = lm && lm.tx === x && lm.ty === y;
+          const slides = isDest && lm.kind.startsWith('slide');
+          return `<button type="button" class="pulpo-cell occupied o${p.owner} ${slides ? 'just-moved' : ''} ${isDest && lm.kind === 'impact' ? 'just-impact' : ''} ${isSel ? 'selected' : ''} ${isTarget ? 'attack-target' : ''}"
+            data-px="${x}" data-py="${y}" style="${slides ? `--sx:${(lm.fx - x) * 105}%;--sy:${(lm.fy - y) * 105}%;` : ''}" title="${showFace ? info.name : 'Pieza oculta'}">
+            <img src="${art(showFace ? p.type : 'oculto')}" alt="${showFace ? info.name : 'Pieza oculta'}" />${showFace && /\d/.test(info.short) ? `<b>${info.short}</b>` : ''}
+          </button>`;
+        }).join('')).join('')}
       </div>
+
+      <div class="pl-portrait"><img src="${art(sel ? sel.type : 'oculto')}" alt="" /></div>
+      <div class="pl-name">${sel ? `${PIECE_INFO[sel.type].name}${/\d/.test(sel.type) ? ` · ${sel.type}` : ''}` : isSetup ? 'Prepara tu mapa' : canAct ? 'Te toca' : escapeHtml(names[active])}</div>
+      <p class="mesa-hint pl-hint">${sel ? (PIECE_HELP[sel.type] || 'Gana a los números menores.')
+        : isSetup ? (iAmReady ? `Esperando a ${escapeHtml(names[1 - myIndex])}` : 'Pulsa dos piezas para cambiarlas de sitio')
+        : canAct ? 'Pulsa una pieza tuya. Gana el número más alto' : 'Está pensando'}</p>
 
       ${isSetup ? `
-        <div class="end-banner" style="background:#3ea68e;">
-          <div>
-            <h3>Prepara tus 40 piezas (${escapeHtml(names[viewer])})</h3>
-            <p>${iAmReady
-              ? `Listo. Esperando a que ${escapeHtml(names[1 - myIndex])} pulse Listo...`
-              : 'Pulsa dos de tus pulpos para intercambiarlos en secreto antes del duelo.'}</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${!isOnline ? `
-              <button type="button" class="secondary-btn" id="btn-switch-setup">
-                Colocar bando de ${escapeHtml(names[1 - setupViewer])}
-              </button>
-            ` : ''}
-            <button type="button" class="primary-btn" id="btn-start-battle" style="background:#fff;color:#1b1f2a;" ${iAmReady ? 'disabled' : ''}>
-              ${isRealOnline ? (iAmReady ? 'Esperando...' : 'Listo para empezar') : 'Empezar batalla'}
-            </button>
-          </div>
-        </div>
-      ` : ''}
+        ${mesaButton('btn-start-battle', iAmReady ? 'Esperando' : isRealOnline ? 'Listo' : 'Empezar', !iAmReady, 'pl-go')}
+        ${!isOnline ? `<div class="pl-extra">${linkButton('btn-switch-setup', `Colocar las de ${escapeHtml(names[1 - setupViewer])}`)}</div>` : ''}
+      ` : !isOnline && s.status === 'playing' ? mesaButton('btn-reveal-pulpo', s.localReveal[active] ? 'Tapar' : 'Ver piezas', true, 'pl-go') : ''}
+
+      ${[0, 1].map(p => playerSign(`pl-sign p${p}`, names[p], countLeft(p), !isSetup && s.status === 'playing' && p === active)).join('')}
 
       ${s.pendingBattle ? `
-        <div class="battle-overlay">
-          <div class="battle-step-card">
-            <div class="battle-step-head">Ataque de ${escapeHtml(names[s.pendingBattle.actor])}</div>
-            <div class="battle-step-row">
-              <div class="battle-fighter ${s.pendingBattle.actor === 0 ? 't0' : 't1'}">
-                <img src="assets/icon-pulpos.jpg" alt="" class="battle-fighter-img" />
-                <small>${escapeHtml(names[s.pendingBattle.actor])}</small>
-                <strong>${escapeHtml(s.pendingBattle.attackerName)}</strong>
-              </div>
-              <span class="battle-vs-label">vs</span>
-              <div class="battle-fighter ${s.pendingBattle.actor === 0 ? 't1' : 't0'}">
-                <img src="assets/icon-pulpos.jpg" alt="" class="battle-fighter-img" />
-                <small>${escapeHtml(names[1 - s.pendingBattle.actor])}</small>
-                <strong>${escapeHtml(s.pendingBattle.defenderName)}</strong>
-              </div>
-            </div>
-            <div class="battle-step-result">${escapeHtml(s.pendingBattle.text)}</div>
-            ${s.status === 'playing' ? `<button type="button" class="primary-btn" id="btn-ack-battle">Continuar</button>` : `<button type="button" class="primary-btn" id="btn-play-again-modal">Jugar otra vez</button>`}
+        <div class="mesa-end"><div>
+          <h2>¡Combate!</h2>
+          <div class="pl-battle">
+            ${[[s.pendingBattle.actor, s.pendingBattle.attackerName], [1 - s.pendingBattle.actor, s.pendingBattle.defenderName]].map(([p, name]) => `
+              <div><span class="o${p}"><img src="${art(typeByName(name))}" alt="" /></span><b>${escapeHtml(name)}</b><small>${escapeHtml(names[p])}</small></div>`).join('')}
           </div>
-        </div>
-      ` : ''}
-
-      ${s.status === 'finished' ? `
-        <div class="end-banner">
-          <div>
-            <h3>Victoria de ${escapeHtml(names[s.winner])}</h3>
-            <p>${escapeHtml(s.winReason)}</p>
-          </div>
-          <button type="button" class="primary-btn" id="btn-play-again">Jugar otra vez</button>
-        </div>
-      ` : ''}
-
-      <div class="pulpo-layout pulpo-layout-10">
-        <div class="panel" style="padding:12px;">
-          <div class="pulpo-board pulpo-board-10">
-            ${s.board.map((row, y) => row.map((p, x) => {
-              if (isLake(x, y)) return `<div class="pulpo-cell lake" title="Lago"><span>Lago</span></div>`;
-              const isTarget = moveTargets.has(`${x},${y}`);
-              const isSel = uiSel && uiSel.x === x && uiSel.y === y;
-              const isFromGhost = !isSetup && s.lastMove && s.lastMove.fx === x && s.lastMove.fy === y;
-              if (!p) return `<button type="button" class="pulpo-cell empty ${isTarget ? 'target' : ''} ${isFromGhost && isNewMove ? 'origin-ghost' : ''}" data-px="${x}" data-py="${y}" ${isTarget ? '' : 'disabled'}></button>`;
-              const info = PIECE_INFO[p.type] || PIECE_INFO['?'];
-              const showFace = p.type !== '?' && (p.owner === viewer || p.revealed || s.status === 'finished');
-              const bg = p.owner === 0 ? 'var(--terra)' : 'var(--cobalt)';
-              const isDest = !isSetup && isNewMove && s.lastMove && s.lastMove.tx === x && s.lastMove.ty === y;
-              const doSlide = isDest && (s.lastMove.kind === 'slide' || s.lastMove.kind === 'slide-attack');
-              const doImpact = isDest && s.lastMove.kind === 'impact';
-              const slideStyle = doSlide ? `--sx:${(s.lastMove.fx - x) * 105}%;--sy:${(s.lastMove.fy - y) * 105}%;` : '';
-              return `<button type="button" class="pulpo-cell occupied ${doSlide ? 'just-moved' : ''} ${doImpact ? 'just-impact' : ''} ${isSel ? 'selected' : ''} ${isTarget ? 'attack-target' : ''}"
-                data-px="${x}" data-py="${y}"
-                style="background:${bg};color:#fff;${slideStyle}"
-                title="${showFace ? info.name : 'Pieza oculta'}">
-                ${showFace
-                  ? (info.img
-                    ? `<img src="${info.img}" alt="${info.name}" class="pulpo-tok-img" />`
-                    : `<img src="assets/icon-pulpos.jpg" alt="${info.name}" class="pulpo-unit-img-10" /><span class="pulpo-rank-pill-10">${info.short}</span>`)
-                  : `<span style="opacity:0.78;font-weight:800;">?</span>`}
-              </button>`;
-            }).join('')).join('')}
-          </div>
-        </div>
-
-        <div class="panel">
-          <h3>Ejército oficial (40 piezas)</h3>
-          <div style="display:flex;flex-direction:column;gap:6px;font-size:0.8rem;line-height:1.4;">
-            <div><strong>1 Perla</strong> — Si la pierdes, pierdes.</div>
-            <div><strong>6 Bombas</strong> — Solo las quita el 3.</div>
-            <div><strong>1 Espía (1)</strong> — Gana al 10 si ataca primero.</div>
-            <div><strong>8 Exploradores (2)</strong> — Mueven en línea recta.</div>
-            <div><strong>5 Desactivadores (3)</strong> — Retiran Bombas.</div>
-            <div><strong>4x4 · 4x5 · 4x6 · 3x7 · 2x8 · 1x9 · 1 Jefe (10)</strong></div>
-            <div style="color:var(--muted);padding-top:6px;border-top:1px solid var(--border);">2 lagos 2x2 bloquean el paso en el centro.</div>
-          </div>
-        </div>
-      </div>
+          <p>${escapeHtml(s.pendingBattle.text)}</p>
+          ${s.status === 'playing' ? mesaButton('btn-ack-battle', 'Seguir') : `<p><b>Gana ${escapeHtml(names[s.winner])}.</b> ${escapeHtml(s.winReason)}</p>${mesaButton('btn-play-again-modal', 'Otra vez')}`}
+        </div></div>
+      ` : s.status === 'finished' ? endCard(`Gana ${names[s.winner]}`, [escapeHtml(s.winReason)], 'btn-play-again', 'Otra vez') : ''}
     </div>
   `;
 

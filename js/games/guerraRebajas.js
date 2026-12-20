@@ -1,5 +1,6 @@
 // Guerra de Rebajas — Duelo táctico de conexiones (reglas oficiales tipo Toy Battle con 3 mapas seleccionables, cero emojis)
-import { escapeHtml, uid } from '../utils.js?v=17';
+import { playerSign, restartButton, endCard, mesaButton } from '../mesa.js';
+import { escapeHtml, uid } from '../utils.js';
 
 export const MAPS = {
   plantaBaja: {
@@ -239,13 +240,23 @@ export function getLegalPlacements(state, owner) {
   return out;
 }
 
-export function applyAction(prev, action, actorIndex) {
-  if (action.type === 'selectMap') {
-    if (actorIndex !== 0) return { state: prev };
-    const nextMap = getMap(action.mapId);
-    return { state: createInitialState(nextMap.id), sound: 'dice' };
+// Pasa el turno o cierra la partida si el siguiente jugador no puede colocar ni robar.
+function passTurn(s, actorIndex, sound) {
+  const next = 1 - actorIndex;
+  const canDraw = s.decks[next].length > 0 && s.hands[next].length < 6;
+  if (canDraw || getLegalPlacements(s, next).length) {
+    s.turn = next;
+    return sound;
   }
+  s.status = 'finished';
+  s.winner = s.medals[0] === s.medals[1] ? actorIndex : s.medals[0] > s.medals[1] ? 0 : 1;
+  s.winReason = `No quedan jugadas posibles. Medallas: ${s.medals[0]} a ${s.medals[1]}.`;
+  return 'win';
+}
 
+export const getActor = (s) => s.turn;
+
+export function applyAction(prev, action, actorIndex) {
   const s = structuredClone(prev);
   if (s.status !== 'playing' || actorIndex !== s.turn) return { state: s };
   const map = getMap(s.mapId);
@@ -258,8 +269,7 @@ export function applyAction(prev, action, actorIndex) {
     for (let k = 0; k < take; k++) s.hands[actorIndex].push(s.decks[actorIndex].pop());
     s.lastNode = null;
     s.lastLog = `Robó ${take} ficha(s) de la reserva.`;
-    s.turn = 1 - actorIndex;
-    return { state: s, sound: 'flip' };
+    return { state: s, sound: passTurn(s, actorIndex, 'flip') };
   }
 
   if (action.type === 'place') {
@@ -324,20 +334,7 @@ export function applyAction(prev, action, actorIndex) {
       return { state: s, sound: 'win' };
     }
 
-    const next = 1 - actorIndex;
-    const nextLegal = getLegalPlacements(s, next);
-    const nextCanDraw = s.decks[next].length > 0 && s.hands[next].length < 6;
-    if (!nextLegal.length && !nextCanDraw) {
-      s.status = 'finished';
-      if (s.medals[0] > s.medals[1]) s.winner = 0;
-      else if (s.medals[1] > s.medals[0]) s.winner = 1;
-      else s.winner = actorIndex;
-      s.winReason = 'El rival se quedó sin jugadas disponibles.';
-      return { state: s, sound: 'win' };
-    }
-
-    s.turn = next;
-    return { state: s, sound };
+    return { state: s, sound: passTurn(s, actorIndex, sound) };
   }
 
   return { state: s };
@@ -372,112 +369,56 @@ export function renderGame(container, s, ctx) {
   const legalSet = new Set(legal.map(m => m.nodeId));
   const canDraw = canAct && s.decks[active].length > 0 && s.hands[active].length < 6;
 
+  const playing = s.status === 'playing';
+
   container.innerHTML = `
-    <div class="game-shell">
-      <div class="game-header">
-        <div class="game-status-line">${escapeHtml(s.lastLog)}</div>
-        <div class="player-chips">
-          <div class="player-chip ${active === 0 && s.status === 'playing' ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--terra)"></span> ${escapeHtml(names[0])} · ${s.medals[0]}/${map.medalGoal} med
-          </div>
-          <div class="player-chip ${active === 1 && s.status === 'playing' ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--cobalt)"></span> ${escapeHtml(names[1])} · ${s.medals[1]}/${map.medalGoal} med
-          </div>
-          <button type="button" class="ghost-btn" id="btn-restart-rb">Reiniciar</button>
-        </div>
+    <div class="mesa">
+      ${restartButton('btn-restart-rb')}
+      ${[0, 1].map(p => playerSign(`rb-sign p${p}`, names[p], `${s.medals[p]}/${map.medalGoal}`, playing && p === active, '<i class="medal"></i>')).join('')}
+
+      <div class="mall-map">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="mall-lines">
+          ${['edge', 'path'].map(cls => map.edges.map(([a, b]) => {
+            const na = map.nodes.find(n => n.id === a), nb = map.nodes.find(n => n.id === b);
+            return `<line class="${cls}" x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" vector-effect="non-scaling-stroke" />`;
+          }).join('')).join('')}
+        </svg>
+        ${map.regions.map(r => {
+          const owner = s.claimedRegions[r.id];
+          return `<div class="mall-shop ${owner !== undefined ? `claimed-${owner}` : ''}" style="left:${r.x}%;top:${r.y}%;">
+            <img src="assets/arte/tiendas/${r.id}.webp" alt="" />
+            <span>${escapeHtml(r.name)} ${'<i class="medal"></i>'.repeat(r.medals)}</span>
+          </div>`;
+        }).join('')}
+        ${map.nodes.map(n => {
+          const occ = s.board[n.id];
+          const door = n.id === 'HQ0' ? 0 : n.id === 'HQ1' ? 1 : -1;
+          const pop = isNewPop && s.lastNode.id === n.id;
+          const isDoor = door >= 0 && (!occ || occ.owner === door);
+          return `<button type="button" data-node="${n.id}" title="${escapeHtml(n.label)}"
+            class="mall-node ${isDoor ? 'hq' : occ ? `occ o${occ.owner}` : ''} ${legalSet.has(n.id) ? 'legal' : ''} ${pop ? 'just-pop' : ''}"
+            style="left:${n.x}%;top:${n.y}%;" ${legalSet.has(n.id) ? '' : 'disabled'}>
+            ${isDoor ? `<img src="assets/arte/tiendas/puerta${door}.webp" alt="Entrada" />`
+              : occ ? `<img src="assets/arte/rebajas/${occ.val}.webp" alt="" /><strong>${occ.val}</strong>` : ''}
+          </button>`;
+        }).join('')}
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <div class="map-picker" role="tablist" aria-label="Elegir mapa">
-          ${Object.values(MAPS).map(m => `
-            <button type="button" class="map-btn ${m.id === map.id ? 'active' : ''}" data-map-id="${m.id}" ${canPickMap ? '' : 'disabled'}>
-              ${escapeHtml(m.name)} (${m.medalGoal} med)
-            </button>
-          `).join('')}
-        </div>
+      <p class="mesa-hint rb-hint">${!canAct ? (playing ? `Juega ${escapeHtml(names[active])}` : '')
+        : uiHandIdx !== null ? `<b>${TILE_META[s.hands[active][uiHandIdx]].label}</b>${TILE_META[s.hands[active][uiHandIdx]].desc}` : 'Roba fichas para seguir'}</p>
+      <div class="rebajas-hand n${s.hands[viewer].length}">
+        ${s.hands[viewer].filter(Boolean).map((val, i) => `
+          <button type="button" class="rebajas-tile t${viewer} ${canAct && uiHandIdx === i ? 'is-on' : ''}" data-hand="${i}" ${canAct ? '' : 'disabled'}>
+            <img src="assets/arte/rebajas/${val}.webp" alt="${TILE_META[val].label}" /><strong>${val}</strong>
+          </button>`).join('')}
       </div>
+      <div class="rb-deck" title="Fichas que te quedan"><b>${s.decks[viewer].length}</b></div>
+      ${mesaButton('btn-draw-rb', 'Robar 2', canDraw, 'rb-draw')}
 
-      ${s.status === 'finished' ? `
-        <div class="end-banner">
-          <div>
-            <h3>Victoria de ${escapeHtml(names[s.winner])}</h3>
-            <p>${escapeHtml(s.winReason)}</p>
-          </div>
-          <button type="button" class="primary-btn" id="btn-play-again">Otra partida</button>
-        </div>
-      ` : ''}
-
-      <div class="rebajas-layout">
-        <div class="panel" style="padding:14px;">
-          <div class="mall-map">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="mall-lines">
-              ${map.edges.map(([a, b]) => {
-                const na = map.nodes.find(n => n.id === a);
-                const nb = map.nodes.find(n => n.id === b);
-                return `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="#d6dbe6" stroke-width="1.35" stroke-linecap="round" />`;
-              }).join('')}
-            </svg>
-
-            ${map.regions.map(r => {
-              const owner = s.claimedRegions[r.id];
-              const cls = owner === 0 ? 'claimed-0' : owner === 1 ? 'claimed-1' : '';
-              return `<div class="mall-shop ${cls}" style="left:${r.x}%;top:${r.y}%;">
-                <span>${escapeHtml(r.name)}</span>
-                <strong>${owner !== undefined ? escapeHtml((owner === 0 ? names[0] : names[1]).slice(0, 5)) : `${r.medals} med`}</strong>
-              </div>`;
-            }).join('')}
-
-            ${map.nodes.map(n => {
-              const occ = s.board[n.id];
-              const isLegal = legalSet.has(n.id);
-              const pop = isNewPop && s.lastNode && s.lastNode.id === n.id;
-              const isHq0 = n.id === 'HQ0';
-              const isHq1 = n.id === 'HQ1';
-              let bg = '#ffffff';
-              let fg = 'var(--ink)';
-              if (occ) {
-                bg = occ.owner === 0 ? 'var(--terra)' : 'var(--cobalt)';
-                fg = '#ffffff';
-              }
-              return `<button type="button"
-                class="mall-node ${isHq0 || isHq1 ? 'hq' : ''} ${isLegal ? 'legal' : ''} ${pop ? 'just-pop' : ''}"
-                style="left:${n.x}%;top:${n.y}%;background:${bg};color:${fg};"
-                data-node="${n.id}"
-                ${isLegal ? '' : 'disabled'}
-                title="${escapeHtml(n.label)}">
-                ${isHq0 && occ?.owner === 0 ? `<strong>SUR</strong>` :
-                  isHq1 && occ?.owner === 1 ? `<strong>NTE</strong>` :
-                  occ ? `<strong>${occ.val}</strong>` : `<span class="node-dot"></span>`}
-              </button>`;
-            }).join('')}
-          </div>
-        </div>
-
-        <div class="panel" style="display:flex;flex-direction:column;gap:14px;">
-          <div>
-            <h3 style="margin:0 0 4px;">Tu mano (${escapeHtml(names[viewer])})</h3>
-            <div style="font-size:0.8rem;color:var(--muted);">Reserva: ${s.decks[viewer].length} fichas · Rival: ${s.hands[1 - viewer].length} en mano</div>
-          </div>
-
-          <div class="rebajas-hand">
-            ${s.hands[viewer].filter(Boolean).map((val, i) => `
-              <button type="button" class="rebajas-tile ${viewer === 0 ? 't0' : 't1'} ${canAct && uiHandIdx === i ? 'selected' : ''}"
-                data-hand="${i}" ${canAct ? '' : 'disabled'}>
-                <strong>${val}</strong>
-                <small>${TILE_META[val].desc}</small>
-              </button>
-            `).join('') || `<div style="font-size:0.86rem;color:var(--muted);">Sin fichas en mano. Roba 2 de la reserva.</div>`}
-          </div>
-
-          <button type="button" class="secondary-btn" id="btn-draw-rb" ${canDraw ? '' : 'disabled'}>
-            Robar 2 fichas (${s.decks[viewer].length} quedan)
-          </button>
-
-          <div style="font-size:0.82rem;color:var(--muted);line-height:1.5;background:var(--soft);padding:12px 14px;border-radius:14px;">
-            <strong>Meta (${escapeHtml(map.name)}):</strong> llega a la <strong>Entrada rival</strong> o consigue <strong>${map.medalGoal} medallas</strong> rodeando tiendas.
-          </div>
-        </div>
+      <div class="rb-maps">
+        ${Object.values(MAPS).map(m => `<button type="button" class="mesa-link ${m.id === map.id ? 'is-on' : ''}" data-map-id="${m.id}" ${canPickMap ? '' : 'disabled'}>${escapeHtml(m.name)}</button>`).join('')}
       </div>
+      ${!playing ? endCard(`Gana ${names[s.winner]}`, [escapeHtml(s.winReason)], 'btn-play-again', 'Otra vez') : ''}
     </div>
   `;
 
@@ -490,7 +431,7 @@ export function renderGame(container, s, ctx) {
       const nextId = btn.dataset.mapId;
       if (nextId === map.id) return;
       uiHandIdx = null;
-      dispatch({ type: 'selectMap', mapId: nextId });
+      restart(nextId);
     });
   });
 

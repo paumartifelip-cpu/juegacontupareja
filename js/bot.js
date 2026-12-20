@@ -5,13 +5,13 @@ import {
   getOrangeMarker,
   getBrakeLevel,
   mustPlayMandatoryOnly,
-} from './games/citaSorpresa.js?v=17';
-import { normalizeCells, rotateCells, flipCells } from './games/nuestroPiso.js?v=17';
-import { canAfford, hasEmptyBoardCell, totalTokens } from './games/ladronesManta.js?v=17';
-import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js?v=17';
-import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js?v=17';
-import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js?v=18';
-import { getLegalPawnMoves as getFugaMoves, shortestPath as fugaShortestPath, canPlaceWall as fugaCanPlaceWall, SIZE as FUGA_SIZE } from './games/fugaCarcel.js?v=34';
+} from './games/citaSorpresa.js';
+import { normalizeCells, rotateCells, flipCells, getActor as getPisoActor } from './games/nuestroPiso.js';
+import { canAfford, hasEmptyBoardCell, totalTokens } from './games/ladronesManta.js';
+import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js';
+import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js';
+import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js';
+import { getLegalPawnMoves as getFugaMoves, shortestPath as fugaShortestPath, canPlaceWall as fugaCanPlaceWall, SIZE as FUGA_SIZE } from './games/fugaCarcel.js';
 
 // ---- 1. Cita Sorpresa (Flow / Player 1) ----
 function maxSafeMoveSteps(s) {
@@ -340,13 +340,25 @@ function allOrientations(baseCells) {
   return out;
 }
 
+// El cojín 1x1 va al hueco más encerrado, que es el más difícil de llenar.
+function pickPatchCell(board) {
+  let best = null;
+  board.forEach((row, y) => row.forEach((cell, x) => {
+    if (cell !== null) return;
+    const closed = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      .filter(([dx, dy]) => board[y + dy]?.[x + dx] !== null).length;
+    if (!best || closed > best.closed) best = { closed, gx: x, gy: y };
+  }));
+  return best && { type: 'placePatch', gx: best.gx, gy: best.gy };
+}
+
 export function pickNuestroPisoAction(s) {
   if (s.status !== 'playing') return null;
-  const active = s.pos[0] <= s.pos[1] ? 0 : 1;
-  if (active !== 1) return null;
+  if (getPisoActor(s) !== 1) return null;
 
   const board = s.boards[1];
   const n = board.length;
+  if (s.pendingPatches[1] > 0) return pickPatchCell(board);
   const remainingPaydays = [5, 11, 17, 23, 29, 35, 41, 47, 53].filter(m => m > s.pos[1]).length;
   const offers = s.shop.slice(0, 3);
   let best = null;
@@ -681,7 +693,8 @@ export function pickFugaCarcelAction(s) {
     const p0Path = fugaShortestPath(s.walls, s.pawns[0], 0).path;
     const focusNodes = p0Path.slice(0, 4);
     let bestWall = null;
-    let bestGain = 1; // Only place a wall if it genuinely slows P0 down more than P1
+    // Basta con frenar al rival 1 paso más que a uno mismo; si está a punto de salir, vale cualquier freno
+    let bestGain = p0Dist <= 1 ? -Infinity : 0;
 
     for (const node of focusNodes) {
       for (let dy = -1; dy <= 0; dy++) {
@@ -693,8 +706,9 @@ export function pickFugaCarcelAction(s) {
             const testWalls = [...s.walls, { x: wx, y: wy, dir, owner: 1 }];
             const newP0 = fugaShortestPath(testWalls, s.pawns[0], 0).dist;
             const newP1 = fugaShortestPath(testWalls, s.pawns[1], FUGA_SIZE - 1).dist;
+            if (newP0 <= p0Dist) continue;
             const gain = (newP0 - p0Dist) - (newP1 - p1Dist);
-            if (gain > bestGain) {
+            if (gain > bestGain || (gain === bestGain && bestWall && Math.random() < 0.4)) {
               bestGain = gain;
               bestWall = { type: 'placeWall', x: wx, y: wy, dir };
             }

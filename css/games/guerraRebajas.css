@@ -1,0 +1,48 @@
+/* Guerra de Rebajas: centro comercial 3D */
+body[data-game='guerraRebajas'] { --scene: url('../assets/arte/mesa/rebajas.webp'); --btn: url('../../assets/arte/mesa/rebajas-boton.webp'); --glow: #fff; }
+.rb-sign { --x: -575; --y: -285; --w: 300; --h: 96; background-image: url('../../assets/arte/mesa/rebajas-cinta0.webp'); }
+.rb-sign.p1 { --x: 575; background-image: url('../../assets/arte/mesa/rebajas-cinta1.webp'); }
+.medal { display: inline-block; width: calc(22 * var(--u)); height: calc(22 * var(--u)); border-radius: 50%; background: radial-gradient(#ffe9a6 35%, #e2ac38 38%); vertical-align: -3%; }
+.mesa .mall-map { --x: -120; --y: 0; --w: 900; --h: 800; }
+.mall-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mall-lines line { stroke: #d9b98c; stroke-width: calc(34 * var(--u)); stroke-linecap: round; }
+.mall-lines .path { stroke: #fffaf1; stroke-width: calc(27 * var(--u)); }
+.mall-shop, .mall-node { position: absolute; transform: translate(-50%, -50%); }
+.mall-shop { text-align: center; pointer-events: none; }
+.mall-shop img { display: block; width: calc(152 * var(--u)); height: calc(112 * var(--u)); margin: 0 auto; }
+.mall-shop span { font-size: calc(17 * var(--u)); white-space: nowrap; }
+.mall-shop .medal { width: calc(15 * var(--u)); height: calc(15 * var(--u)); }
+.mall-shop.claimed-0 img { filter: drop-shadow(0 0 calc(9 * var(--u)) #ff8a1f) drop-shadow(0 0 2px #ff8a1f); }
+.mall-shop.claimed-1 img { filter: drop-shadow(0 0 calc(9 * var(--u)) #1f86ff) drop-shadow(0 0 2px #1f86ff); }
+.mall-node { width: calc(84 * var(--u)); height: calc(74 * var(--u)); background: url('../../assets/arte/mesa/rebajas-disco.webp') center / contain no-repeat !important; }
+.mall-node.hq { width: calc(124 * var(--u)); height: calc(112 * var(--u)); background: none !important; }
+.mall-node.occ { width: calc(86 * var(--u)); height: calc(86 * var(--u)); background: url('../../assets/arte/mesa/rebajas-ficha0.webp') center / 100% 100% no-repeat !important; z-index: 1; }
+.mall-node.occ.o1 { background-image: url('../../assets/arte/mesa/rebajas-ficha1.webp') !important; }
+.mall-node img { width: 100%; height: 100%; }
+.mall-node.occ img { width: 74%; height: 74%; margin: 8% 13%; }
+.mall-node strong { position: absolute; right: 10%; bottom: 4%; font-size: calc(32 * var(--u)); line-height: 1; color: #fff; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55); }
+.mall-node.legal { z-index: 2; filter: drop-shadow(0 0 calc(5 * var(--u)) #ff9d2e) drop-shadow(0 0 calc(12 * var(--u)) #ffb84d); }
+.mall-node.just-pop { animation: nodePop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.rb-hint { --x: 545; --y: -165; --w: 340; }
+.rb-hint b { display: block; font-size: calc(34 * var(--u)); }
+.mesa .rebajas-hand { --x: 545; --y: 40; --w: 360; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(12 * var(--u)); }
+.rebajas-tile { position: relative; width: calc(108 * var(--u)); height: calc(152 * var(--u)); background: url('../../assets/arte/mesa/rebajas-tag0.webp') center / 100% 100% no-repeat !important; transition: transform 0.15s; }
+.n1 .rebajas-tile, .n2 .rebajas-tile, .n3 .rebajas-tile { width: calc(112 * var(--u)); height: calc(164 * var(--u)); }
+.rebajas-tile.t1 { background-image: url('../../assets/arte/mesa/rebajas-tag1.webp') !important; }
+.rebajas-tile img { position: absolute; left: 10%; top: 24%; width: 80%; height: 56%; }
+.rebajas-tile strong { position: absolute; right: 10%; bottom: 5%; font-size: calc(36 * var(--u)); line-height: 1; color: #fff; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+.rebajas-tile.is-on { transform: translateY(calc(-10 * var(--u))); filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 calc(8 * var(--u)) #fff) drop-shadow(0 0 calc(14 * var(--u)) #ffc45e); }
+.rb-deck { --x: 430; --y: 300; --w: 92; --h: 118; display: grid; place-items: center; background: url('../../assets/arte/mesa/rebajas-mazo.webp') center / contain no-repeat; }
+.rb-deck b { position: absolute; right: calc(-12 * var(--u)); top: calc(-12 * var(--u)); display: grid; place-items: center; width: calc(44 * var(--u)); height: calc(44 * var(--u)); border-radius: 50%; background: #fff; font-size: calc(22 * var(--u)); }
+.rb-draw { --x: 600; --y: 300; --w: 220; --h: 84; }
+.rb-maps { --x: -555; --y: 345; display: grid; justify-items: start; white-space: nowrap; }
+.mesa .rb-maps .is-on { font-weight: 800; text-decoration: none; }
+@keyframes nodePop {
+  0% { transform: translate(-50%, -50%) scale(0.5); }
+  70% { transform: translate(-50%, -50%) scale(1.16); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .mesa .mall-map { --w: 745; --h: 760; order: 1; }
+  .rb-hint { order: 2; } .mesa .rebajas-hand { --w: 740; order: 3; } .rb-deck { order: 4; } .rb-draw { order: 5; } .rb-maps { order: 6; flex-basis: 100%; display: flex; justify-content: center; }
+}

@@ -1,5 +1,6 @@
 // Fuga de la Cárcel — Reglas oficiales completas de Quoridor (9x9, 10 barrotes por jugador, salto y salto diagonal, BFS anti-encierro)
-import { escapeHtml, uid } from '../utils.js?v=34';
+import { playerSign, restartButton, endCard, mesaButton } from '../mesa.js';
+import { escapeHtml, uid } from '../utils.js';
 
 export const SIZE = 9;
 export const START_WALLS = 10;
@@ -140,6 +141,8 @@ export function getLegalPawnMoves(s, owner) {
   return moves;
 }
 
+export const getActor = (s) => s.turn;
+
 export function applyAction(prev, action, actorIndex) {
   const s = structuredClone(prev);
 
@@ -212,9 +215,6 @@ export function renderGame(container, s, ctx) {
   const legalMoves = canAct && uiTool === 'move' ? getLegalPawnMoves(s, active) : [];
   const moveSet = new Set(legalMoves.map(m => `${m.x},${m.y}`));
 
-  const d0 = shortestPath(s.walls, s.pawns[0], 0).dist;
-  const d1 = shortestPath(s.walls, s.pawns[1], SIZE - 1).dist;
-
   // Render cells + placed walls + interactive wall grooves
   let cellsHtml = '';
   for (let y = 0; y < SIZE; y++) {
@@ -260,86 +260,38 @@ export function renderGame(container, s, ctx) {
         if (!canPlaceWall(s, active, wx, wy, uiTool)) continue;
         if (uiTool === 'h') {
           wallSlotsHtml += `<button type="button" class="jail-wall-slot is-h"
-            style="left:${wx * stepPct}%;top:${(wy + 1) * stepPct}%;width:${stepPct * 2}%;"
+            style="left:${wx * stepPct}%;top:${(wy + 1) * stepPct}%;width:${stepPct}%;"
             data-wx="${wx}" data-wy="${wy}" data-wdir="h" aria-label="Poner barrote horizontal"></button>`;
         } else {
           wallSlotsHtml += `<button type="button" class="jail-wall-slot is-v"
-            style="left:${(wx + 1) * stepPct}%;top:${wy * stepPct}%;height:${stepPct * 2}%;"
+            style="left:${(wx + 1) * stepPct}%;top:${wy * stepPct}%;height:${stepPct}%;"
             data-wx="${wx}" data-wy="${wy}" data-wdir="v" aria-label="Poner barrote vertical"></button>`;
         }
       }
     }
   }
 
+  const playing = s.status === 'playing';
+
   container.innerHTML = `
-    <div class="game-shell">
-      <div class="game-header">
-        <div class="game-status-line">${escapeHtml(s.lastLog)}</div>
-        <div class="player-chips">
-          <span class="badge">${escapeHtml(names[0])}: ${d0} pasos · ${s.wallsLeft[0]} barr</span>
-          <span class="badge">${escapeHtml(names[1])}: ${d1} pasos · ${s.wallsLeft[1]} barr</span>
-          <button type="button" class="ghost-btn" id="btn-restart-fuga">Reiniciar</button>
-        </div>
+    <div class="mesa">
+      ${restartButton('btn-restart-fuga')}
+      ${[0, 1].map(p => `
+        ${playerSign(`fg-sign p${p}`, names[p], s.wallsLeft[p], playing && p === active, `<img src="assets/arte/fuga/p${p}.webp" alt="" />`)}
+        <div class="fg-rack p${p}" title="Barrotes que le quedan">${'<i></i>'.repeat(s.wallsLeft[p])}</div>`).join('')}
+
+      <div class="fg-exit top">Salida de ${escapeHtml(names[0])}</div>
+      <div class="jail-board">
+        ${cellsHtml}
+        <div class="jail-wall-layer">${wallsHtml}${wallSlotsHtml}</div>
       </div>
+      <div class="fg-exit bottom">Salida de ${escapeHtml(names[1])}</div>
 
-      ${s.status === 'finished' ? `
-        <div class="end-banner">
-          <div>
-            <h3>Victoria de ${escapeHtml(names[s.winner])}</h3>
-            <p>${escapeHtml(s.winReason)}</p>
-          </div>
-          <button type="button" class="primary-btn" id="btn-play-again">Revancha</button>
-        </div>
-      ` : ''}
-
-      <div class="fuga-layout">
-        <div class="jail-board-wrap">
-          <div class="jail-exit-label top">SALIDA DE ${escapeHtml(names[0]).toUpperCase()}</div>
-          <div class="jail-board">
-            ${cellsHtml}
-            <div class="jail-wall-layer">
-              ${wallsHtml}
-              ${wallSlotsHtml}
-            </div>
-          </div>
-          <div class="jail-exit-label bottom">SALIDA DE ${escapeHtml(names[1]).toUpperCase()}</div>
-        </div>
-
-        <aside class="panel fuga-side">
-          <div class="fuga-player-box ${active === 0 && s.status === 'playing' ? 'is-turn p0' : ''}">
-            <span class="fuga-dot p0"></span>
-            <div>
-              <strong>${escapeHtml(names[0])}</strong>
-              <small>${s.wallsLeft[0]}/10 barrotes · ${d0} pasos a la salida</small>
-            </div>
-          </div>
-
-          <div class="fuga-player-box ${active === 1 && s.status === 'playing' ? 'is-turn p1' : ''}">
-            <span class="fuga-dot p1"></span>
-            <div>
-              <strong>${escapeHtml(names[1])}</strong>
-              <small>${s.wallsLeft[1]}/10 barrotes · ${d1} pasos a la salida</small>
-            </div>
-          </div>
-
-          <div class="fuga-tools">
-            <div class="slot-label">Elige tu acción (${canAct ? 'Tu turno' : `Turno de ${escapeHtml(names[active])}`})</div>
-            <button type="button" class="fuga-tool-btn ${uiTool === 'move' ? 'active' : ''}" id="btn-tool-move" ${canAct ? '' : 'disabled'}>
-              Mover ficha (1 paso o salto)
-            </button>
-            <button type="button" class="fuga-tool-btn ${uiTool === 'h' ? 'active' : ''}" id="btn-tool-h" ${(!canAct || s.wallsLeft[active] <= 0) ? 'disabled' : ''}>
-              Poner barrote horizontal (${s.wallsLeft[active]})
-            </button>
-            <button type="button" class="fuga-tool-btn ${uiTool === 'v' ? 'active' : ''}" id="btn-tool-v" ${(!canAct || s.wallsLeft[active] <= 0) ? 'disabled' : ''}>
-              Poner barrote vertical (${s.wallsLeft[active]})
-            </button>
-          </div>
-
-          <div class="fuga-tip">
-            Regla sagrada: nunca puedes encerrar del todo a tu pareja. Siempre debe quedar al menos un camino libre hasta su salida.
-          </div>
-        </aside>
-      </div>
+      ${playing ? `
+        ${mesaButton('btn-tool-move', 'Mover', canAct, `fg-move ${uiTool === 'move' && canAct ? 'is-on' : ''}`)}
+        ${mesaButton('btn-tool-wall', uiTool === 'move' ? 'Barrote' : 'Girar', canAct && s.wallsLeft[active] > 0, `fg-wall ${uiTool !== 'move' ? 'is-on' : ''}`)}
+        <p class="mesa-hint fg-hint">${!canAct ? `Juega ${escapeHtml(names[active])}` : uiTool === 'move' ? 'Pulsa una losa iluminada' : `Pulsa dónde poner el barrote ${uiTool === 'h' ? 'tumbado' : 'de pie'}`}</p>
+      ` : endCard(`Gana ${names[s.winner]}`, [escapeHtml(s.winReason)], 'btn-play-again', 'Revancha')}
     </div>
   `;
 
@@ -347,8 +299,7 @@ export function renderGame(container, s, ctx) {
   container.querySelector('#btn-play-again')?.addEventListener('click', () => { uiTool = 'move'; restart(); });
 
   container.querySelector('#btn-tool-move')?.addEventListener('click', () => { uiTool = 'move'; renderGame(container, s, ctx); });
-  container.querySelector('#btn-tool-h')?.addEventListener('click', () => { uiTool = 'h'; renderGame(container, s, ctx); });
-  container.querySelector('#btn-tool-v')?.addEventListener('click', () => { uiTool = 'v'; renderGame(container, s, ctx); });
+  container.querySelector('#btn-tool-wall')?.addEventListener('click', () => { uiTool = uiTool === 'h' ? 'v' : 'h'; renderGame(container, s, ctx); });
 
   container.querySelectorAll('[data-jx]').forEach(btn => {
     btn.addEventListener('click', () => {
