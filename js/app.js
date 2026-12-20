@@ -1,105 +1,142 @@
-import { NetManager } from './net.js?v=18';
-import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=18';
-import { pickBotAction } from './bot.js?v=18';
-import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=18';
-import * as citaSorpresa from './games/citaSorpresa.js?v=18';
-import * as ito from './games/ito.js?v=18';
-import * as nuestroPiso from './games/nuestroPiso.js?v=18';
-import * as ladronesManta from './games/ladronesManta.js?v=18';
-import * as pulpos from './games/pulpos.js?v=18';
-import * as guerraRebajas from './games/guerraRebajas.js?v=18';
-import * as oroAndes from './games/oroAndes.js?v=18';
+import { NetManager } from './net.js?v=19';
+import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=19';
+import { pickBotAction } from './bot.js?v=19';
+import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=19';
+import * as citaSorpresa from './games/citaSorpresa.js?v=19';
+import * as ito from './games/ito.js?v=19';
+import * as nuestroPiso from './games/nuestroPiso.js?v=19';
+import * as ladronesManta from './games/ladronesManta.js?v=19';
+import * as pulpos from './games/pulpos.js?v=19';
+import * as guerraRebajas from './games/guerraRebajas.js?v=19';
+import * as oroAndes from './games/oroAndes.js?v=19';
 
 const GAMES = {
+  oroAndes: {
+    id: 'oroAndes',
+    mod: oroAndes,
+    icon: 'assets/icon-andes.jpg',
+    guide: 'assets/guide-andes.jpg',
+    name: 'Oro de los Andes',
+    short: 'Oro de los Andes',
+    meta: 'Duelo · Mercado peruano y Llamas',
+    color: '#ef9337',
+    grad: 'linear-gradient(155deg, #ffd059 0%, #ef8e38 100%)',
+    btnBg: '#ef9337',
+    darkText: false,
+    tilt: '-1.5deg',
+  },
   citaSorpresa: {
     id: 'citaSorpresa',
     mod: citaSorpresa,
     icon: 'assets/icon-cita-sorpresa.jpg',
+    guide: 'assets/guide-cita.jpg',
     name: 'Cita Sorpresa',
     short: 'Cita Sorpresa',
     meta: 'Cooperativo · 7 rondas en silencio',
-    color: '#cb5f2f',
+    color: '#4f94f0',
+    grad: 'linear-gradient(155deg, #91c9ff 0%, #4b8ff0 100%)',
+    btnBg: '#4f94f0',
     darkText: false,
-  },
-  ito: {
-    id: 'ito',
-    mod: ito,
-    icon: 'assets/icon-mentes.jpg',
-    name: 'Mentes en Sintonía',
-    short: 'Mentes',
-    meta: 'Cooperativo · Escalas del 1 al 100',
-    color: '#2748a8',
-    darkText: false,
-  },
-  nuestroPiso: {
-    id: 'nuestroPiso',
-    mod: nuestroPiso,
-    icon: 'assets/icon-piso.jpg',
-    name: 'Nuestro Piso',
-    short: 'Nuestro Piso',
-    meta: 'Duelo · Tablero 9x9 y 53 días',
-    color: '#60b5e5',
-    darkText: false,
-  },
-  ladronesManta: {
-    id: 'ladronesManta',
-    mod: ladronesManta,
-    icon: 'assets/icon-manta.jpg',
-    name: 'Ladrones de Manta',
-    short: 'Ladrones de Manta',
-    meta: 'Duelo · 20 pts, 10 coronas o 10 en 1 color',
-    color: '#f4d150',
-    darkText: true,
-  },
-  pulpos: {
-    id: 'pulpos',
-    mod: pulpos,
-    icon: 'assets/icon-pulpos.jpg',
-    name: 'Pulpos',
-    short: 'Pulpos',
-    meta: 'Estrategia · 10x10 y 40 piezas ocultas',
-    color: '#3ea68e',
-    darkText: false,
+    tilt: '1deg',
   },
   guerraRebajas: {
     id: 'guerraRebajas',
     mod: guerraRebajas,
     icon: 'assets/icon-rebajas.jpg',
+    guide: 'assets/guide-rebajas.jpg',
     name: 'Guerra de Rebajas',
     short: 'Guerra de Rebajas',
     meta: 'Duelo · Conectar y rodear tiendas',
-    color: '#d94f6d',
+    color: '#ec6496',
+    grad: 'linear-gradient(155deg, #ffa8c5 0%, #ea5d92 100%)',
+    btnBg: '#ec6496',
     darkText: false,
+    tilt: '-1deg',
   },
-  oroAndes: {
-    id: 'oroAndes',
-    mod: oroAndes,
-    icon: 'assets/icon-andes.jpg',
-    name: 'Oro de los Andes',
-    short: 'Oro de los Andes',
-    meta: 'Duelo · Mercado peruano y Llamas',
-    color: '#e07a32',
+  pulpos: {
+    id: 'pulpos',
+    mod: pulpos,
+    icon: 'assets/icon-pulpos.jpg',
+    guide: 'assets/guide-pulpos.jpg',
+    name: 'Pulpos',
+    short: 'Pulpos',
+    meta: 'Estrategia · 10x10 y 40 piezas ocultas',
+    color: '#34b59a',
+    grad: 'linear-gradient(155deg, #86e3cc 0%, #2eb094 100%)',
+    btnBg: '#34b59a',
     darkText: false,
+    tilt: '1.2deg',
+  },
+  ito: {
+    id: 'ito',
+    mod: ito,
+    icon: 'assets/icon-mentes.jpg',
+    guide: 'assets/guide-mentes.jpg',
+    name: 'Mentes en Sintonía',
+    short: 'Mentes en Sintonía',
+    meta: 'Cooperativo · Escalas del 1 al 100',
+    color: '#8f69eb',
+    grad: 'linear-gradient(155deg, #c9b5ff 0%, #835ce8 100%)',
+    btnBg: '#8f69eb',
+    darkText: false,
+    tilt: '-0.8deg',
+  },
+  nuestroPiso: {
+    id: 'nuestroPiso',
+    mod: nuestroPiso,
+    icon: 'assets/icon-piso.jpg',
+    guide: 'assets/guide-piso.jpg',
+    name: 'Nuestro Piso',
+    short: 'Nuestro Piso',
+    meta: 'Duelo · Tablero 9x9 y 53 días',
+    color: '#46b5df',
+    grad: 'linear-gradient(155deg, #98e0f7 0%, #44b1dc 100%)',
+    btnBg: '#46b5df',
+    darkText: false,
+    tilt: '1deg',
+  },
+  ladronesManta: {
+    id: 'ladronesManta',
+    mod: ladronesManta,
+    icon: 'assets/icon-manta.jpg',
+    guide: 'assets/guide-manta.jpg',
+    name: 'Ladrones de Manta',
+    short: 'Ladrones de Manta',
+    meta: 'Duelo · 20 pts, 10 coronas o 10 en 1 color',
+    color: '#e5b226',
+    grad: 'linear-gradient(155deg, #ffe77a 0%, #e5ae21 100%)',
+    btnBg: '#e5b226',
+    darkText: true,
+    tilt: '-1.2deg',
   },
 };
 
 const appEl = document.getElementById('app');
 const btnHome = document.getElementById('btn-home');
-const btnLeaveTop = document.getElementById('btn-leave-top');
 const btnOpenRoom = document.getElementById('btn-open-room');
 const btnSoundTop = document.getElementById('btn-sound-top');
 const soundSvgOn = document.getElementById('sound-svg-on');
 const soundSvgOff = document.getElementById('sound-svg-off');
-const quickCodeInput = document.getElementById('quick-code-input');
+const pillMode = document.getElementById('pill-mode');
 const pillModeText = document.getElementById('pill-mode-text');
 const pillRoom = document.getElementById('pill-room');
 const pillRoomText = document.getElementById('pill-room-text');
+const storeTopTitle = document.getElementById('store-top-title');
+const storeTopSub = document.getElementById('store-top-sub');
+const searchModal = document.getElementById('search-modal');
+const quickCodeInput = document.getElementById('quick-code-input');
+const btnTabSearch = document.getElementById('btn-tab-search');
+const btnCloseSearch = document.getElementById('btn-close-search');
+const btnSubmitSearch = document.getElementById('btn-submit-search');
 const chatDock = document.getElementById('chat-dock');
 const chatForm = document.getElementById('chat-form');
 const chatInput = document.getElementById('chat-input');
 const chatMessages = document.getElementById('chat-messages');
 const toastContainer = document.getElementById('toast-container');
 const reactionLayer = document.getElementById('reaction-layer');
+
+const STAR_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="m12 2.5 2.9 5.88 6.5.94-4.7 4.58 1.1 6.47L12 17.3l-5.8 3.07 1.1-6.47-4.7-4.58 6.5-.94L12 2.5Z"/></svg>`;
+const PLAY_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>`;
 
 const HOW_TO = {
   citaSorpresa: {
@@ -182,15 +219,15 @@ function safeSet(key, val) {
 }
 
 const state = {
-  tab: 'home', // 'home' | 'room'
+  tab: 'home', // 'home' | 'games' | 'room'
   gameTab: 'play', // 'play' | 'howto'
   playMode: 'bot', // 'bot' | 'local' | 'online'
   myName: cleanText(safeGet('mpd_name', 'Pau'), 20, 'Pau'),
   names: ['Pau', 'Máquina'],
-  roomStatus: 'local', // local | waiting | online | offline
+  roomStatus: 'local',
   roomCode: null,
   currentGameId: null,
-  gameState: null, // Authoritative on host/local/bot; redacted view on guest
+  gameState: null,
   prefillCode: new URLSearchParams(window.location.search).get('sala') || '',
 };
 state.names[0] = state.myName;
@@ -367,6 +404,7 @@ function startGame(gameId, customInitArg = undefined) {
     net.send({ type: 'startGame', gameId, gameState: redactedForGuest });
   }
   renderCurrent();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   scheduleBotIfNeeded();
 }
 
@@ -380,15 +418,12 @@ function handleAction(action, explicitActor = null) {
   let actor = explicitActor;
   if (actor === null) {
     if (net.isOnline()) actor = net.myPlayerIndex;
-    else if (state.playMode === 'bot') {
-      // Human is always player 0 in vsBot mode
-      actor = 0;
-    } else if (state.currentGameId === 'citaSorpresa') actor = state.gameState.turn;
+    else if (state.playMode === 'bot') actor = 0;
+    else if (state.currentGameId === 'citaSorpresa') actor = state.gameState.turn;
     else if (state.currentGameId === 'ladronesManta') actor = state.gameState.turn;
     else if (state.currentGameId === 'pulpos') {
       actor = state.gameState.phase === 'setup' ? (state.gameState.setupViewer ?? 0) : state.gameState.turn;
-    }
-    else if (state.currentGameId === 'guerraRebajas') actor = state.gameState.turn;
+    } else if (state.currentGameId === 'guerraRebajas') actor = state.gameState.turn;
     else if (state.currentGameId === 'oroAndes') actor = state.gameState.turn;
     else if (state.currentGameId === 'nuestroPiso') actor = state.gameState.pos[0] <= state.gameState.pos[1] ? 0 : 1;
     else if (state.currentGameId === 'ito') actor = state.gameState.localActivePlayer;
@@ -412,128 +447,110 @@ function handleAction(action, explicitActor = null) {
 }
 
 function updateChrome() {
-  pillModeText.textContent = state.roomStatus === 'online'
+  const modeLabel = state.roomStatus === 'online'
     ? 'Online'
     : state.roomStatus === 'waiting'
       ? 'Esperando'
       : state.playMode === 'bot'
         ? 'vs Máquina'
         : 'Local';
+  pillModeText.textContent = modeLabel;
   pillRoom.classList.toggle('hidden', !state.roomCode);
   if (state.roomCode) pillRoomText.textContent = state.roomCode;
+
+  if (storeTopTitle && storeTopSub) {
+    if (state.currentGameId) {
+      storeTopTitle.textContent = GAMES[state.currentGameId].short;
+      storeTopSub.textContent = GAMES[state.currentGameId].meta;
+    } else if (state.tab === 'games') {
+      storeTopTitle.textContent = 'Juegos';
+      storeTopSub.textContent = 'Los 7 juegos oficiales para dos';
+    } else if (state.tab === 'room') {
+      storeTopTitle.textContent = 'Sala';
+      storeTopSub.textContent = 'Juega online desde cualquier lugar';
+    } else {
+      storeTopTitle.textContent = 'Hoy';
+      storeTopSub.textContent = `Hola, ${state.myName} · 7 juegos listos`;
+    }
+  }
 
   const soundOn = isSoundEnabled();
   soundSvgOn?.classList.toggle('hidden', !soundOn);
   soundSvgOff?.classList.toggle('hidden', soundOn);
 
-  document.querySelectorAll('.side-link[data-nav]').forEach(btn => {
+  document.querySelectorAll('.store-tab[data-nav]').forEach(btn => {
     btn.classList.toggle('active', !state.currentGameId && btn.dataset.nav === state.tab);
-  });
-  document.querySelectorAll('.mob-link[data-mob-nav]').forEach(btn => {
-    btn.classList.toggle('active', !state.currentGameId && btn.dataset.mobNav === state.tab);
-  });
-  document.querySelectorAll('.side-link[data-start-nav]').forEach(btn => {
-    btn.classList.toggle('active', state.currentGameId === btn.dataset.startNav);
   });
   chatDock.classList.toggle('hidden', state.roomStatus !== 'online');
 }
 
+function renderStoreCard(g, canPick) {
+  return `
+    <article class="store-card-wrap">
+      <button type="button" class="store-poster" style="--grad:${g.grad};--tilt:${g.tilt};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
+        <span class="store-star">${STAR_SVG}</span>
+        <img class="store-poster-img" src="${g.icon}" alt="${escapeHtml(g.name)}" />
+      </button>
+      <div class="store-card-meta">
+        <strong>${escapeHtml(g.short)}</strong>
+        <button type="button" class="store-get-btn" style="background:${g.btnBg};color:${g.darkText ? '#1b1f2a' : '#fff'};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
+          Jugar
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+function renderBannerCard(g, canPick) {
+  return `
+    <button type="button" class="store-banner" style="--grad:${g.grad};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
+      <img class="store-banner-bg" src="${g.guide}" alt="" />
+      <span class="store-banner-scrim"></span>
+      <span class="store-star">${STAR_SVG}</span>
+      <span class="store-play-circle">${PLAY_SVG}</span>
+      <span class="store-banner-label">
+        <strong>${escapeHtml(g.name)}</strong>
+        <small>${escapeHtml(g.meta)}</small>
+      </span>
+    </button>
+  `;
+}
+
 function renderHome() {
   const canPick = !(net.mode === 'guest' && net.isOnline());
-  appEl.innerHTML = `
-    <div class="greeting">
-      <span>Hola,</span>
-      <h1>${escapeHtml(state.myName)}</h1>
-      <div class="home-mode-switch">
-        <button type="button" class="hms-btn ${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'active' : ''}" id="hms-bot">Contra la máquina</button>
-        <button type="button" class="hms-btn ${state.roomStatus !== 'online' && state.playMode === 'local' ? 'active' : ''}" id="hms-local">En pareja (local)</button>
-        <button type="button" class="hms-btn ${state.roomStatus === 'online' ? 'active' : ''}" id="hms-online">En pareja (online)</button>
-      </div>
-    </div>
+  const all = Object.values(GAMES);
+  const featuredRow = all.slice(0, 4);
+  const previewRow = all.slice(4);
 
+  appEl.innerHTML = `
     ${net.mode === 'guest' && net.isOnline() ? `
-      <div class="panel" style="margin-bottom:20px;background:var(--terra-soft);border-color:var(--terra);">
+      <div class="store-guest-banner">
         <strong>Conectado con ${escapeHtml(state.names[0])}</strong>
-        <span style="display:block;font-size:0.88rem;color:var(--muted);margin-top:4px;">Esperando a que el anfitrión elija uno de los 6 juegos para empezar...</span>
+        <span>Esperando a que el anfitrión elija un juego para empezar...</span>
       </div>
     ` : ''}
 
-    <div class="hero-cards">
-      ${Object.values(GAMES).map(g => `
-        <button type="button" class="hero-card ${g.darkText ? 'dark-text' : ''}" style="--c:${g.color};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
-          <img class="hc-img" src="${g.icon}" alt="${escapeHtml(g.name)}" />
-          <strong>${escapeHtml(g.short)}</strong>
-        </button>
-      `).join('')}
+    <section class="store-rail-scroll" aria-label="Destacados de hoy">
+      ${featuredRow.map(g => renderStoreCard(g, canPick)).join('')}
+    </section>
+
+    <div class="store-section-head">
+      <h2>Más para jugar hoy</h2>
+      <button type="button" class="store-see-all" id="btn-see-all-games">Ver todos</button>
     </div>
 
-    <div class="lower-grid">
-      <section>
-        <h2 class="col-title">Empieza por aquí</h2>
-        <div class="featured-card">
-          <div class="featured-thumb">
-            <img src="assets/icon-cita-sorpresa.jpg" alt="Cita Sorpresa" />
-          </div>
-          <div class="featured-body">
-            <h3>Cita Sorpresa</h3>
-            <p>Cooperativo en silencio · 7 rondas para la noche perfecta.</p>
-            <button type="button" class="terra-btn" data-start-game="citaSorpresa" ${canPick ? '' : 'disabled'}>Jugar</button>
-          </div>
-        </div>
-      </section>
+    <section class="store-banner-row" aria-label="Más juegos">
+      ${previewRow.map(g => renderBannerCard(g, canPick)).join('')}
+    </section>
 
-      <section>
-        <h2 class="col-title">Para ti, hoy</h2>
-        <div class="row-list">
-          <button type="button" class="row-item" id="row-create">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg></div>
-              <div>
-                <strong>${state.roomCode ? `Sala ${escapeHtml(state.roomCode)}` : 'Crear sala online'}</strong>
-                <small>${state.roomStatus === 'online' ? 'Ya estáis conectados · copiar enlace' : 'Comparte un enlace con tu pareja'}</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-
-          <button type="button" class="row-item" id="row-join">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></div>
-              <div>
-                <strong>Unirme con código</strong>
-                <small>Introduce el código de tu pareja</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-
-          <button type="button" class="row-item" id="row-bot">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M12 6V3"/></svg></div>
-              <div>
-                <strong>Contra la máquina</strong>
-                <small>${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'Activo ahora' : 'Juega solo cuando quieras'}</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-
-          <button type="button" class="row-item" id="row-local">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/></svg></div>
-              <div>
-                <strong>Modo local</strong>
-                <small>${state.roomStatus !== 'online' && state.playMode === 'local' ? 'Activo ahora' : 'Jugad en el mismo dispositivo'}</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-        </div>
-      </section>
-    </div>
+    <section class="store-mode-strip" aria-label="Modo de juego">
+      <button type="button" class="store-mode-chip ${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'active' : ''}" id="hms-bot">Contra la máquina</button>
+      <button type="button" class="store-mode-chip ${state.roomStatus !== 'online' && state.playMode === 'local' ? 'active' : ''}" id="hms-local">En pareja (local)</button>
+      <button type="button" class="store-mode-chip ${state.roomStatus === 'online' ? 'active' : ''}" id="hms-online">En pareja (online)</button>
+    </section>
   `;
 
-  const switchOfflineMode = (mode, msg) => {
+  const switchOffline = (mode, msg) => {
     net.destroy();
     state.roomStatus = 'local';
     state.roomCode = null;
@@ -542,41 +559,30 @@ function renderHome() {
     renderCurrent();
   };
 
-  appEl.querySelector('#hms-bot')?.addEventListener('click', () => switchOfflineMode('bot', 'Modo contra la máquina activado'));
-  appEl.querySelector('#hms-local')?.addEventListener('click', () => switchOfflineMode('local', 'Modo en pareja (local) activado'));
-  appEl.querySelector('#hms-online')?.addEventListener('click', () => { state.tab = 'room'; renderCurrent(); });
-  appEl.querySelector('#row-bot')?.addEventListener('click', () => switchOfflineMode('bot', 'Modo contra la máquina activado'));
-  appEl.querySelector('#row-local')?.addEventListener('click', () => switchOfflineMode('local', 'Modo local activado'));
-  appEl.querySelector('#row-join')?.addEventListener('click', () => { state.tab = 'room'; renderCurrent(); });
-
+  appEl.querySelector('#hms-bot')?.addEventListener('click', () => switchOffline('bot', 'Modo contra la máquina activado'));
+  appEl.querySelector('#hms-local')?.addEventListener('click', () => switchOffline('local', 'Modo en pareja (local) activado'));
+  appEl.querySelector('#hms-online')?.addEventListener('click', () => navigateTab('room'));
+  appEl.querySelector('#btn-see-all-games')?.addEventListener('click', () => navigateTab('games'));
   appEl.querySelectorAll('[data-start-game]').forEach(btn => {
     btn.addEventListener('click', () => startGame(btn.dataset.startGame));
   });
-  appEl.querySelector('#row-create')?.addEventListener('click', async () => {
-    if (state.roomCode) {
-      copyInviteLink();
-      return;
-    }
-    try {
-      state.names = [state.myName, 'Pareja'];
-      await net.createRoom(state.myName);
-      sfx.gem();
-      showToast('Sala creada · pulsa de nuevo para copiar enlace');
-      renderCurrent();
-    } catch (err) {
-      showToast(err.message || 'No se pudo crear la sala');
-    }
+}
+
+function renderGamesCatalog() {
+  const canPick = !(net.mode === 'guest' && net.isOnline());
+  appEl.innerHTML = `
+    <section class="store-all-grid" aria-label="Catálogo completo">
+      ${Object.values(GAMES).map(g => renderStoreCard(g, canPick)).join('')}
+    </section>
+  `;
+  appEl.querySelectorAll('[data-start-game]').forEach(btn => {
+    btn.addEventListener('click', () => startGame(btn.dataset.startGame));
   });
 }
 
 function renderRoom() {
   appEl.innerHTML = `
-    <div class="greeting">
-      <span>Jugar a distancia</span>
-      <h1>Sala online</h1>
-    </div>
-
-    <div class="room-card">
+    <div class="room-card store-room-card">
       <div class="room-code-big">
         <small>${state.roomStatus === 'online' ? `Conectado con ${escapeHtml(state.names[1 - net.myPlayerIndex])}` : state.roomStatus === 'waiting' ? 'Comparte este código con tu pareja' : 'Sin sala activa'}</small>
         <strong>${escapeHtml(state.roomCode || '· · · · ·')}</strong>
@@ -642,7 +648,7 @@ function renderCurrent() {
     const g = GAMES[state.currentGameId];
     const inOnline = net.isOnline();
     appEl.innerHTML = `
-      <div class="in-game-hero ${g.darkText ? 'dark-text' : ''}" style="--c:${g.color};">
+      <div class="in-game-hero store-game-hero ${g.darkText ? 'dark-text' : ''}" style="--grad:${g.grad};--c:${g.color};">
         <div class="in-game-hero-left">
           <img src="${g.icon}" alt="${escapeHtml(g.name)}" />
           <div>
@@ -656,7 +662,7 @@ function renderCurrent() {
               ${state.playMode === 'bot' ? 'Cambiar a en pareja' : 'Cambiar a vs máquina'}
             </button>
           ` : ''}
-          <button type="button" class="in-game-back-btn" id="btn-in-game-back">‹ Inicio</button>
+          <button type="button" class="in-game-back-btn" id="btn-in-game-back">‹ Hoy</button>
         </div>
       </div>
 
@@ -731,6 +737,7 @@ function renderCurrent() {
     return;
   }
   if (state.tab === 'room') renderRoom();
+  else if (state.tab === 'games') renderGamesCatalog();
   else renderHome();
 }
 
@@ -756,21 +763,39 @@ function navigateTab(targetTab) {
   renderCurrent();
 }
 
+async function joinWithCode(raw) {
+  const code = String(raw || '').trim().toUpperCase();
+  if (!code) return;
+  try {
+    await net.joinRoom(code, state.myName);
+    searchModal?.classList.add('hidden');
+    quickCodeInput.value = '';
+    sfx.gem();
+    showToast('Conectados');
+    state.tab = 'home';
+    renderCurrent();
+  } catch (err) {
+    showToast(err.message || 'No se pudo entrar');
+  }
+}
+
 btnHome.addEventListener('click', goHome);
-btnLeaveTop.addEventListener('click', goHome);
 btnOpenRoom.addEventListener('click', () => navigateTab('room'));
 pillRoom?.addEventListener('click', copyInviteLink);
+pillMode?.addEventListener('click', () => {
+  if (net.isOnline()) {
+    navigateTab('room');
+    return;
+  }
+  state.playMode = state.playMode === 'bot' ? 'local' : 'bot';
+  state.names = [state.myName || 'Pau', state.playMode === 'bot' ? 'Máquina' : 'Pareja'];
+  showToast(state.playMode === 'bot' ? 'Ahora juegas contra la máquina' : 'Ahora juegas en pareja (local)');
+  renderCurrent();
+  scheduleBotIfNeeded();
+});
 
-document.querySelectorAll('.side-link[data-nav]').forEach(btn => {
+document.querySelectorAll('.store-tab[data-nav]').forEach(btn => {
   btn.addEventListener('click', () => navigateTab(btn.dataset.nav));
-});
-
-document.querySelectorAll('.mob-link[data-mob-nav]').forEach(btn => {
-  btn.addEventListener('click', () => navigateTab(btn.dataset.mobNav));
-});
-
-document.querySelectorAll('.side-link[data-start-nav]').forEach(btn => {
-  btn.addEventListener('click', () => startGame(btn.dataset.startNav));
 });
 
 btnSoundTop?.addEventListener('click', () => {
@@ -779,20 +804,17 @@ btnSoundTop?.addEventListener('click', () => {
   showToast(on ? 'Sonido activado' : 'Silenciado');
 });
 
-quickCodeInput.addEventListener('keydown', async (e) => {
-  if (e.key !== 'Enter') return;
-  const code = quickCodeInput.value.trim().toUpperCase();
-  if (!code) return;
-  quickCodeInput.value = '';
-  try {
-    await net.joinRoom(code, state.myName);
-    sfx.gem();
-    showToast('Conectados');
-    state.tab = 'home';
-    renderCurrent();
-  } catch (err) {
-    showToast(err.message || 'No se pudo entrar');
-  }
+btnTabSearch?.addEventListener('click', () => {
+  searchModal?.classList.remove('hidden');
+  setTimeout(() => quickCodeInput?.focus(), 60);
+});
+btnCloseSearch?.addEventListener('click', () => searchModal?.classList.add('hidden'));
+searchModal?.addEventListener('click', (e) => {
+  if (e.target === searchModal) searchModal.classList.add('hidden');
+});
+btnSubmitSearch?.addEventListener('click', () => joinWithCode(quickCodeInput.value));
+quickCodeInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') joinWithCode(quickCodeInput.value);
 });
 
 chatDock.querySelectorAll('[data-react]').forEach(btn => {
