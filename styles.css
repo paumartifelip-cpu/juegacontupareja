@@ -3735,6 +3735,7 @@ body.appstore-body {
   text-align: center;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
 }
+
 .andes-card::after {
   content: '';
   position: absolute;
@@ -3743,18 +3744,21 @@ body.appstore-body {
   border: 1px solid rgba(27, 31, 42, 0.06);
   pointer-events: none;
 }
+
 .andes-card:hover:not(:disabled) {
   transform: translateY(-8px) scale(1.03);
   border-color: var(--card-bg);
   box-shadow: 0 10px 18px rgba(27, 31, 42, 0.12);
   z-index: 6;
 }
+
 .andes-card.selected {
   border: 2.5px solid var(--ink);
   transform: translateY(-10px) scale(1.04);
   box-shadow: 0 10px 18px rgba(27, 31, 42, 0.16);
   z-index: 8;
 }
+
 .andes-card-art {
   position: relative;
   flex: 1 1 auto;
@@ -3764,16 +3768,19 @@ body.appstore-body {
   overflow: hidden;
   background: var(--card-bg, #e07a32);
 }
+
 .andes-card-art img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
+
 .andes-card-foot {
   padding: 3px 2px 2px;
   border-top: 1px solid rgba(27, 31, 42, 0.08);
 }
+
 .andes-card strong {
   font-size: 0.78rem;
   font-weight: 800;
@@ -3799,10 +3806,12 @@ body.appstore-body {
 .andes-hand-card:first-child {
   margin-left: 0;
 }
+
 .andes-hand-card:hover:not(:disabled) {
   transform: translateY(-14px) scale(1.05);
   margin-right: 10px;
 }
+
 .andes-hand-card.selected-sell {
   border: 2.5px solid var(--card-bg);
   transform: translateY(-14px);
@@ -3814,6 +3823,7 @@ body.appstore-body {
   transform: translateY(-14px);
   z-index: 10;
 }
+
 .andes-llama-pile {
   margin-left: 18px !important;
 }
@@ -3866,61 +3876,21 @@ body.appstore-body {
   }
 }
 
-/* ========= One-Screen Compact Fit for All Games (v29) ========= */
-.store-shell { padding-top: 12px; padding-bottom: 32px; }
-.store-topbar { padding: 4px 2px 12px; }
-
-.compact-game-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 10px;
-}
-.compact-game-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.andes-one-screen {
-  grid-template-columns: 312px minmax(0, 1fr);
-  gap: 12px;
-}
-.andes-right-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-.andes-prices-panel,
+/* Fix card lift clipping in Oro de los Andes (v30) */
 .andes-market-panel,
 .andes-hand-panel {
-  padding: 12px 14px;
+  overflow: visible;
 }
-.andes-prices-panel .andes-zone-title,
-.andes-market-panel .andes-zone-title,
-.andes-hand-panel .andes-zone-title {
-  margin-bottom: 8px;
+.andes-market {
+  padding-top: 12px;
+  padding-bottom: 6px;
 }
-.andes-price-rows { gap: 6px; }
-.andes-price-row { padding: 5px 8px; gap: 8px; }
-.andes-mini-thumb { width: 28px; height: 28px; border-radius: 7px; }
-.andes-coin-strip { flex-wrap: nowrap; gap: 3px; }
-.andes-mini-coin { width: 20px; height: 20px; font-size: 0.65rem; }
-.andes-market { gap: 8px; }
-.andes-market .andes-card { aspect-ratio: 2.5 / 3.25; padding: 5px; }
-.andes-market-actions { min-height: 34px; }
-.andes-hand-tray { padding: 10px 8px 6px; }
-.andes-hand-card { width: 92px; flex: 0 0 92px; aspect-ratio: 2.5 / 3.25; padding: 5px; margin-left: -10px; }
-.andes-hand-card:first-child { margin-left: 0; }
-.andes-hand-footer { padding-top: 8px; }
-.andes-scores-bar .andes-score-pill { padding: 8px 14px; }
-.game-shell { gap: 10px; }
-.game-header { padding: 9px 14px; }
-
-@media (max-width: 980px) {
-  .andes-one-screen { grid-template-columns: 1fr; }
-  .andes-coin-strip { flex-wrap: wrap; }
+.andes-hand-tray {
+  padding: 26px 16px 18px !important;
+  margin-top: -10px;
+}
+.andes-hand-card.selected-sell,
+.andes-hand-card.selected-give,
+.andes-hand-card:hover:not(:disabled) {
+  transform: translateY(-12px) scale(1.04) !important;
 }
