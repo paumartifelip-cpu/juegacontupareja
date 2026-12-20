@@ -4123,3 +4123,59 @@ body.appstore-body {
 .andes-opp-note {
   font-size: 0.74rem !important;
 }
+
+/* ========= Distinct Market & Hand Zones + Bigger Closer Cards (v32) ========= */
+.andes-market-panel {
+  background: #f6ebdc !important;
+  border: 1.5px solid #e3c8a1 !important;
+}
+.andes-market-panel .andes-zone-title span {
+  color: #6b3b0e !important;
+}
+.andes-market {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 10px 6px 6px !important;
+}
+.andes-market .andes-card {
+  width: 122px !important;
+  max-width: 122px !important;
+  flex: 0 1 122px !important;
+  aspect-ratio: 2.5 / 3.25 !important;
+  margin: 0 !important;
+  padding: 5px !important;
+}
+.andes-market .andes-card strong {
+  font-size: 0.76rem !important;
+}
+
+.andes-hand-panel {
+  background: #eef4f8 !important;
+  border: 1.5px solid #c6d9e6 !important;
+}
+.andes-hand-panel .andes-zone-title span {
+  color: #1c3d57 !important;
+}
+.andes-hand-tray {
+  justify-content: center !important;
+  padding: 20px 14px 12px !important;
+  margin-top: -6px !important;
+}
+.andes-hand-card {
+  width: 102px !important;
+  flex: 0 0 102px !important;
+  aspect-ratio: 2.5 / 3.25 !important;
+  padding: 5px !important;
+  margin-left: -14px !important;
+}
+.andes-hand-card:first-child {
+  margin-left: 0 !important;
+}
+.andes-hand-card strong {
+  font-size: 0.74rem !important;
+}
+.andes-llama-pile {
+  margin-left: 16px !important;
+}
