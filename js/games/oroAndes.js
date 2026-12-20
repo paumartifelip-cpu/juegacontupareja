@@ -355,21 +355,22 @@ export function renderGame(container, s, ctx) {
   const llamasInMarket = s.market.filter(c => c === 'llama').length;
   const myHand = s.hands[viewer];
   const myHandTotal = handCount(myHand);
+  // Expandir tu mano en cartas individuales reales (no agrupadas "x3")
+  const myHandCards = [];
+  for (const k of GOODS_ORDER) {
+    const qty = myHand[k] || 0;
+    for (let i = 0; i < qty; i++) myHandCards.push({ type: k, idxInType: i });
+  }
   const giveGoodsTotal = GOODS_ORDER.reduce((a, k) => a + (uiGiveGoods[k] || 0), 0);
   const giveTotal = giveGoodsTotal + uiGiveLlamas;
   const exchangeMode = uiMarketSel.length >= 2;
   const canConfirmExchange = canAct && isValidExchange(s, viewer, uiMarketSel, uiGiveGoods, uiGiveLlamas);
   const canTakeSingle = canAct && uiMarketSel.length === 1 && canTakeGood(s, viewer, uiMarketSel[0]);
-
   const emptyCount = countEmptyStacks(s.tokens);
 
-  const renderBadge = (type, extra = '') => {
-    const m = ITEM_META[type];
-    return `<span style="display:inline-flex;align-items:center;gap:8px;">
-      <img src="${m.img}" alt="${escapeHtml(m.label)}" class="andes-mini-thumb" />
-      <span>${escapeHtml(extra || m.label)}</span>
-    </span>`;
-  };
+  if (uiSellType && (!myHand[uiSellType] || exchangeMode)) uiSellType = null;
+  const sellHave = uiSellType ? (myHand[uiSellType] || 0) : 0;
+  const canConfirmSell = canAct && !exchangeMode && uiSellType && sellHave >= ITEM_META[uiSellType].minSell;
 
   container.innerHTML = `
     <div class="game-shell">
@@ -383,7 +384,7 @@ export function renderGame(container, s, ctx) {
       </div>
 
       ${s.phase === 'roundEnd' ? `
-        <div class="end-banner" style="background:#e07a32;">
+        <div class="end-banner" style="background:#d9702c;">
           <div>
             <h3>Ronda ${s.round} para ${escapeHtml(names[s.roundWinner])}</h3>
             <p>${escapeHtml(names[0])}: ${s.roundStats[0].score} pts (${s.seals[0]} sellos) · ${escapeHtml(names[1])}: ${s.roundStats[1].score} pts (${s.seals[1]} sellos)${s.llamaBonusWinner !== 'tie' ? ` · Bonus Llamas (+5) para ${escapeHtml(names[s.llamaBonusWinner])}` : ' · Empate en Llamas'}</p>
@@ -402,31 +403,59 @@ export function renderGame(container, s, ctx) {
         </div>
       ` : ''}
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <!-- Marcador de ambos jugadores -->
+      <div class="andes-scores-bar">
         ${[0, 1].map(pIdx => `
-          <div class="panel" style="padding:14px 16px;${pIdx === active && s.phase === 'playing' ? 'border:2px solid #e07a32;' : ''}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong>${escapeHtml(names[pIdx])}</strong>
-              <div style="display:flex;gap:10px;font-size:0.78rem;font-weight:800;">
-                <span style="color:#b85814;">${s.seals[pIdx]}/2 sellos</span>
-                <span>${s.roundStats[pIdx].score} pts</span>
-                <span style="color:var(--cobalt);">${s.llamas[pIdx]} llamas</span>
-              </div>
+          <div class="andes-score-pill ${pIdx === active && s.phase === 'playing' ? 'is-turn' : ''}">
+            <div>
+              <strong>${escapeHtml(names[pIdx])}${pIdx === active && s.phase === 'playing' ? ' · Tu turno' : ''}</strong>
+              <small>${s.hiddenHandCounts?.[pIdx] ? s.hiddenHandCounts[pIdx] : handCount(s.hands[pIdx])}/7 cartas · ${s.llamas[pIdx]} Llamas</small>
             </div>
-            <div style="margin-top:6px;font-size:0.78rem;color:var(--muted);">
-              Cartas en mano: ${s.hiddenHandCounts?.[pIdx] ? s.hiddenHandCounts[pIdx] : handCount(s.hands[pIdx])}/7 · Fichas vendidas: ${s.roundStats[pIdx].goodsTokens} · Bonus: ${s.roundStats[pIdx].bonusTokens}
+            <div class="andes-score-nums">
+              <span class="andes-seal-chip">${s.seals[pIdx]}/2 sellos</span>
+              <strong class="andes-pts-big">${s.roundStats[pIdx].score} pts</strong>
             </div>
           </div>
         `).join('')}
       </div>
 
-      <div class="andes-layout">
-        <div class="panel" style="display:flex;flex-direction:column;gap:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <h3 style="margin:0;">Mercado de Cusco (5 cartas)</h3>
-            <span style="font-size:0.78rem;color:var(--muted);font-weight:700;">
-              ${canAct ? 'Pulsa 1 para coger, varias para intercambiar, o llévate las Llamas.' : `Turno de ${escapeHtml(names[active])}...`}
-            </span>
+      <!-- Mesa principal: Izquierda = PRECIOS ACTUALES | Derecha = MERCADO DE CUSCO -->
+      <div class="andes-table-top">
+        <aside class="panel andes-prices-panel">
+          <div class="andes-zone-title">
+            <span>Precios actuales</span>
+            <small>El primero cobra más</small>
+          </div>
+          <div class="andes-price-rows">
+            ${GOODS_ORDER.map(k => {
+              const m = ITEM_META[k];
+              const stack = s.tokens[k];
+              const desc = [...stack].reverse(); // primero el valor más alto (el que cobras ahora)
+              return `<div class="andes-price-row ${stack.length === 0 ? 'is-empty' : ''}">
+                <img src="${m.img}" alt="${escapeHtml(m.label)}" class="andes-mini-thumb" />
+                <div class="andes-price-info">
+                  <strong>${escapeHtml(m.label)}</strong>
+                  <div class="andes-coin-strip">
+                    ${desc.length
+                      ? desc.map((val, ci) => `<span class="andes-mini-coin ${ci === 0 ? 'is-next' : ''}" style="background:${m.bg};color:${m.text};">${val}</span>`).join('')
+                      : `<span class="andes-sold-out">Agotado</span>`}
+                  </div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="andes-bonus-strip">
+            <span>Bonus combo:</span>
+            <span class="badge">3+: ${s.bonusStacks[3].length}</span>
+            <span class="badge">4+: ${s.bonusStacks[4].length}</span>
+            <span class="badge">5+: ${s.bonusStacks[5].length}</span>
+          </div>
+        </aside>
+
+        <section class="panel andes-market-panel">
+          <div class="andes-zone-title">
+            <span>Mercado de Cusco (5 cartas)</span>
+            <small>${canAct ? (exchangeMode ? 'Ahora elige abajo qué cartas das a cambio' : 'Pulsa 1 para coger o 2+ para intercambiar') : `Turno de ${escapeHtml(names[active])}...`}</small>
           </div>
 
           <div class="andes-market">
@@ -440,7 +469,7 @@ export function renderGame(container, s, ctx) {
                 ${(!canAct || isLlama) ? 'disabled' : ''}>
                 <span class="andes-card-art">
                   <img src="${m.img}" alt="${escapeHtml(m.label)}" />
-                  <span class="andes-card-tag">${isLlama ? 'MANADA' : (m.minSell === 2 ? 'Mín 2' : 'Mín 1')}</span>
+                  <span class="andes-card-tag">${isLlama ? 'LLAMA' : (m.minSell === 2 ? 'Mín 2' : 'Mín 1')}</span>
                 </span>
                 <span class="andes-card-foot">
                   <strong>${escapeHtml(m.label)}</strong>
@@ -449,103 +478,87 @@ export function renderGame(container, s, ctx) {
             }).join('')}
           </div>
 
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div class="andes-market-actions">
             ${canTakeSingle ? `
-              <button type="button" class="primary-btn" style="background:#e07a32;" id="btn-take-one">
+              <button type="button" class="primary-btn" style="background:#d9702c;" id="btn-take-one">
                 Coger 1 ${escapeHtml(ITEM_META[s.market[uiMarketSel[0]]].label)}
               </button>
             ` : ''}
             ${canAct && llamasInMarket > 0 ? `
-              <button type="button" class="teal-btn" style="background:#2e9e64;" id="btn-take-llamas">
+              <button type="button" class="teal-btn" style="background:#22997a;" id="btn-take-llamas">
                 Coger las ${llamasInMarket} Llama${llamasInMarket > 1 ? 's' : ''}
               </button>
             ` : ''}
             ${exchangeMode ? `
               <button type="button" class="primary-btn" id="btn-do-exchange" ${canConfirmExchange ? '' : 'disabled'}>
-                Intercambiar (${giveTotal}/${uiMarketSel.length})
+                Confirmar intercambio (${giveTotal}/${uiMarketSel.length})
               </button>
               <button type="button" class="ghost-btn" id="btn-clear-sel">Cancelar</button>
             ` : ''}
           </div>
-
-          <div style="padding-top:12px;border-top:1px solid var(--border);">
-            <div style="font-size:0.78rem;font-weight:800;color:var(--muted);margin-bottom:8px;">
-              Precios actuales (el primero que vende cobra más)
-            </div>
-            <div class="andes-stacks">
-              ${GOODS_ORDER.map(k => {
-                const m = ITEM_META[k];
-                const stack = s.tokens[k];
-                const nextVal = stack.length ? stack[stack.length - 1] : 0;
-                return `<div class="andes-stack ${stack.length === 0 ? 'empty' : ''}">
-                  <span class="andes-token-coin" style="background:${m.bg};color:${m.text};">${stack.length ? nextVal : '-'}</span>
-                  <div>
-                    <strong>${escapeHtml(m.short)}</strong>
-                    <small>${stack.length ? `${stack.length} fichas` : 'Agotado'}</small>
-                  </div>
-                </div>`;
-              }).join('')}
-            </div>
-            <div style="margin-top:8px;font-size:0.74rem;color:var(--muted);">
-              Bonus por venta en lote: 3 cartas (${s.bonusStacks[3].length}) · 4 cartas (${s.bonusStacks[4].length}) · 5+ cartas (${s.bonusStacks[5].length})
-            </div>
-          </div>
-        </div>
-
-        <div class="panel" style="display:flex;flex-direction:column;gap:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <h3 style="margin:0;">Tu mano (${escapeHtml(names[viewer])})</h3>
-            <span class="badge">${myHandTotal}/7 cartas</span>
-          </div>
-
-          <div class="andes-hand-grid">
-            ${GOODS_ORDER.map(k => {
-              const have = myHand[k] || 0;
-              if (!have) return '';
-              const m = ITEM_META[k];
-              const given = uiGiveGoods[k] || 0;
-              const canSell = canAct && have >= m.minSell && !exchangeMode;
-              const isSelectedForSell = uiSellType === k;
-              return `<div class="andes-hand-row">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  ${renderBadge(k, `${m.label} x${have}`)}
-                </div>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  ${exchangeMode ? `
-                    <button type="button" class="mini-btn" data-give-dec="${k}" ${given <= 0 ? 'disabled' : ''}>-</button>
-                    <strong style="min-width:16px;text-align:center;font-size:0.86rem;">${given}</strong>
-                    <button type="button" class="mini-btn" data-give-inc="${k}" ${given >= have ? 'disabled' : ''}>+</button>
-                  ` : `
-                    <button type="button" class="mini-btn ${isSelectedForSell ? 'active' : ''}" data-sell-all="${k}" ${canSell ? '' : 'disabled'}>
-                      Vender ${have}
-                    </button>
-                  `}
-                </div>
-              </div>`;
-            }).join('') || `<div style="font-size:0.86rem;color:var(--muted);">No tienes mercancías en la mano todavía.</div>`}
-
-            ${exchangeMode && s.llamas[viewer] > 0 ? `
-              <div class="andes-hand-row" style="background:#fff1e8;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  ${renderBadge('llama', `Llamas x${s.llamas[viewer]}`)}
-                </div>
-                <div style="display:flex;gap:6px;align-items:center;">
-                  <button type="button" class="mini-btn" id="btn-llama-dec" ${uiGiveLlamas <= 0 ? 'disabled' : ''}>-</button>
-                  <strong style="min-width:16px;text-align:center;font-size:0.86rem;">${uiGiveLlamas}</strong>
-                  <button type="button" class="mini-btn" id="btn-llama-inc" ${uiGiveLlamas >= s.llamas[viewer] ? 'disabled' : ''}>+</button>
-                </div>
-              </div>
-            ` : ''}
-          </div>
-
-          <div style="font-size:0.8rem;color:var(--muted);line-height:1.5;background:var(--soft);padding:12px 14px;border-radius:14px;">
-            <strong>Consejo:</strong> vender <strong>3, 4 o 5+ cartas iguales</strong> a la vez da fichas secretas de bonus extra. Si seleccionas 2 o más cartas en el mercado se activa el intercambio 1 a 1.
-          </div>
-          <div style="font-size:0.78rem;color:var(--muted);">
-            Mano oculta de ${escapeHtml(names[other])}: ${s.hiddenHandCounts?.[other] ?? handCount(s.hands[other])} cartas + ${s.llamas[other]} Llamas.
-          </div>
-        </div>
+        </section>
       </div>
+
+      <!-- Zona inferior a ancho completo: TU MANO REAL CON TODAS LAS CARTAS -->
+      <section class="panel andes-hand-panel">
+        <div class="andes-zone-title">
+          <span>Tu mano (${escapeHtml(names[viewer])}) · ${myHandTotal}/7 cartas</span>
+          <small>${exchangeMode
+            ? `Pulsa tus cartas para entregar ${uiMarketSel.length} a cambio (llevas ${giveTotal})`
+            : 'Pulsa una carta para seleccionar todas las de ese tipo y venderlas'}</small>
+        </div>
+
+        <div class="andes-hand-tray">
+          ${myHandCards.length ? myHandCards.map((card) => {
+            const m = ITEM_META[card.type];
+            const givenCount = uiGiveGoods[card.type] || 0;
+            const isSelectedGive = exchangeMode && card.idxInType < givenCount;
+            const isSelectedSell = !exchangeMode && uiSellType === card.type;
+            return `<button type="button"
+              class="andes-card andes-hand-card ${isSelectedSell ? 'selected-sell' : ''} ${isSelectedGive ? 'selected-give' : ''}"
+              style="--card-bg:${m.bg};--card-fg:${m.text};"
+              data-hand-card="${card.type}"
+              data-hand-idx="${card.idxInType}"
+              ${canAct ? '' : 'disabled'}>
+              <span class="andes-card-art">
+                <img src="${m.img}" alt="${escapeHtml(m.label)}" />
+                ${isSelectedGive ? `<span class="andes-card-tag is-dark">DAR</span>` : (isSelectedSell ? `<span class="andes-card-tag is-sell">VENDER</span>` : '')}
+              </span>
+              <span class="andes-card-foot">
+                <strong>${escapeHtml(m.label)}</strong>
+              </span>
+            </button>`;
+          }).join('') : `<div class="andes-empty-hand">Todavía no tienes cartas de mercancía en la mano.</div>`}
+
+          ${s.llamas[viewer] > 0 ? `
+            <button type="button"
+              class="andes-card andes-hand-card andes-llama-pile ${uiGiveLlamas > 0 ? 'selected-give' : ''}"
+              style="--card-bg:#e07a32;--card-fg:#fff;"
+              id="btn-hand-llama-toggle"
+              ${(canAct && exchangeMode) ? '' : 'disabled'}>
+              <span class="andes-card-art">
+                <img src="${ITEM_META.llama.img}" alt="Llamas" />
+                <span class="andes-card-tag">${s.llamas[viewer]} Llama${s.llamas[viewer] > 1 ? 's' : ''}</span>
+              </span>
+              <span class="andes-card-foot">
+                <strong>${exchangeMode && uiGiveLlamas > 0 ? `Dar ${uiGiveLlamas}` : 'Tu manada'}</strong>
+              </span>
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="andes-hand-footer">
+          ${uiSellType && !exchangeMode ? `
+            <button type="button" class="primary-btn" style="background:${ITEM_META[uiSellType].bg};color:${ITEM_META[uiSellType].text};" id="btn-confirm-sell" ${canConfirmSell ? '' : 'disabled'}>
+              ${canConfirmSell
+                ? `Vender ${sellHave} ${escapeHtml(ITEM_META[uiSellType].label)}${sellHave >= 3 ? ' (+bonus combo)' : ''}`
+                : `Necesitas mínimo ${ITEM_META[uiSellType].minSell} ${escapeHtml(ITEM_META[uiSellType].label)}`}
+            </button>
+            <button type="button" class="ghost-btn" id="btn-cancel-sell">Quitar selección</button>
+          ` : ''}
+          <span class="andes-opp-note">Rival (${escapeHtml(names[other])}): ${s.hiddenHandCounts?.[other] ?? handCount(s.hands[other])} cartas ocultas + ${s.llamas[other]} Llamas</span>
+        </div>
+      </section>
     </div>
   `;
 
@@ -592,45 +605,39 @@ export function renderGame(container, s, ctx) {
     dispatch(action);
   });
 
-  container.querySelectorAll('[data-give-inc]').forEach(btn => {
+  container.querySelectorAll('[data-hand-card]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const k = btn.dataset.giveInc;
-      if ((uiGiveGoods[k] || 0) < (myHand[k] || 0)) {
-        uiGiveGoods[k] = (uiGiveGoods[k] || 0) + 1;
-        renderGame(container, s, ctx);
+      if (!canAct) return;
+      const k = btn.dataset.handCard;
+      if (exchangeMode) {
+        const cur = uiGiveGoods[k] || 0;
+        const idxInType = Number(btn.dataset.handIdx);
+        if (idxInType < cur) uiGiveGoods[k] = cur - 1;
+        else if (cur < (myHand[k] || 0) && giveTotal < uiMarketSel.length) uiGiveGoods[k] = cur + 1;
+      } else {
+        uiSellType = uiSellType === k ? null : k;
       }
-    });
-  });
-
-  container.querySelectorAll('[data-give-dec]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const k = btn.dataset.giveDec;
-      if ((uiGiveGoods[k] || 0) > 0) {
-        uiGiveGoods[k] -= 1;
-        renderGame(container, s, ctx);
-      }
-    });
-  });
-
-  container.querySelector('#btn-llama-inc')?.addEventListener('click', () => {
-    if (uiGiveLlamas < s.llamas[viewer]) {
-      uiGiveLlamas += 1;
       renderGame(container, s, ctx);
-    }
-  });
-
-  container.querySelector('#btn-llama-dec')?.addEventListener('click', () => {
-    if (uiGiveLlamas > 0) {
-      uiGiveLlamas -= 1;
-      renderGame(container, s, ctx);
-    }
-  });
-
-  container.querySelectorAll('[data-sell-all]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const k = btn.dataset.sellAll;
-      resetUi();
-      dispatch({ type: 'sell', goodType: k, count: myHand[k] });
     });
+  });
+
+  container.querySelector('#btn-hand-llama-toggle')?.addEventListener('click', () => {
+    if (!canAct || !exchangeMode) return;
+    if (uiGiveLlamas < s.llamas[viewer] && giveTotal < uiMarketSel.length) uiGiveLlamas += 1;
+    else uiGiveLlamas = 0;
+    renderGame(container, s, ctx);
+  });
+
+  container.querySelector('#btn-confirm-sell')?.addEventListener('click', () => {
+    if (!canConfirmSell || !uiSellType) return;
+    const goodType = uiSellType;
+    const count = myHand[goodType];
+    resetUi();
+    dispatch({ type: 'sell', goodType, count });
+  });
+
+  container.querySelector('#btn-cancel-sell')?.addEventListener('click', () => {
+    uiSellType = null;
+    renderGame(container, s, ctx);
   });
 }

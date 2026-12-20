@@ -8,7 +8,7 @@ import * as nuestroPiso from './games/nuestroPiso.js?v=21';
 import * as ladronesManta from './games/ladronesManta.js?v=21';
 import * as pulpos from './games/pulpos.js?v=21';
 import * as guerraRebajas from './games/guerraRebajas.js?v=21';
-import * as oroAndes from './games/oroAndes.js?v=21';
+import * as oroAndes from './games/oroAndes.js?v=26';
 
 const GAMES = {
   oroAndes: {
