@@ -419,8 +419,8 @@ export function renderGame(container, s, ctx) {
         `).join('')}
       </div>
 
-      <!-- Mesa principal: Izquierda = PRECIOS ACTUALES | Derecha = MERCADO DE CUSCO -->
-      <div class="andes-table-top">
+      <!-- Mesa completa en 1 sola pantalla: Izquierda = PRECIOS | Derecha = MERCADO + TU MANO -->
+      <div class="andes-table-top andes-one-screen">
         <aside class="panel andes-prices-panel">
           <div class="andes-zone-title">
             <span>Precios actuales</span>
@@ -430,7 +430,7 @@ export function renderGame(container, s, ctx) {
             ${GOODS_ORDER.map(k => {
               const m = ITEM_META[k];
               const stack = s.tokens[k];
-              const desc = [...stack].reverse(); // primero el valor más alto (el que cobras ahora)
+              const desc = [...stack].reverse();
               return `<div class="andes-price-row ${stack.length === 0 ? 'is-empty' : ''}">
                 <img src="${m.img}" alt="${escapeHtml(m.label)}" class="andes-mini-thumb" />
                 <div class="andes-price-info">
@@ -445,120 +445,121 @@ export function renderGame(container, s, ctx) {
             }).join('')}
           </div>
           <div class="andes-bonus-strip">
-            <span>Bonus combo:</span>
+            <span>Bonus:</span>
             <span class="badge">3+: ${s.bonusStacks[3].length}</span>
             <span class="badge">4+: ${s.bonusStacks[4].length}</span>
             <span class="badge">5+: ${s.bonusStacks[5].length}</span>
           </div>
         </aside>
 
-        <section class="panel andes-market-panel">
-          <div class="andes-zone-title">
-            <span>Mercado de Cusco (5 cartas)</span>
-            <small>${canAct ? (exchangeMode ? 'Ahora elige abajo qué cartas das a cambio' : 'Pulsa 1 para coger o 2+ para intercambiar') : `Turno de ${escapeHtml(names[active])}...`}</small>
-          </div>
+        <div class="andes-right-stack">
+          <section class="panel andes-market-panel">
+            <div class="andes-zone-title">
+              <span>Mercado de Cusco (5 cartas)</span>
+              <small>${canAct ? (exchangeMode ? 'Elige abajo qué cartas das a cambio' : 'Pulsa 1 para coger o 2+ para intercambiar') : `Turno de ${escapeHtml(names[active])}...`}</small>
+            </div>
 
-          <div class="andes-market">
-            ${s.market.map((type, idx) => {
-              const m = ITEM_META[type];
-              const isSel = uiMarketSel.includes(idx);
-              const isLlama = type === 'llama';
-              return `<button type="button" class="andes-card real-card ${isSel ? 'selected' : ''} ${isLlama ? 'llama-card' : ''}"
-                style="--card-bg:${m.bg};--card-fg:${m.text};"
-                data-m-idx="${idx}"
-                ${(!canAct || isLlama) ? 'disabled' : ''}>
-                <span class="andes-card-art">
-                  <img src="${m.img}" alt="${escapeHtml(m.label)}" />
-                  <span class="andes-card-tag">${isLlama ? 'LLAMA' : (m.minSell === 2 ? 'Mín 2' : 'Mín 1')}</span>
-                </span>
-                <span class="andes-card-foot">
-                  <strong>${escapeHtml(m.label)}</strong>
-                </span>
-              </button>`;
-            }).join('')}
-          </div>
+            <div class="andes-market">
+              ${s.market.map((type, idx) => {
+                const m = ITEM_META[type];
+                const isSel = uiMarketSel.includes(idx);
+                const isLlama = type === 'llama';
+                return `<button type="button" class="andes-card real-card ${isSel ? 'selected' : ''} ${isLlama ? 'llama-card' : ''}"
+                  style="--card-bg:${m.bg};--card-fg:${m.text};"
+                  data-m-idx="${idx}"
+                  ${(!canAct || isLlama) ? 'disabled' : ''}>
+                  <span class="andes-card-art">
+                    <img src="${m.img}" alt="${escapeHtml(m.label)}" />
+                    <span class="andes-card-tag">${isLlama ? 'LLAMA' : (m.minSell === 2 ? 'Mín 2' : 'Mín 1')}</span>
+                  </span>
+                  <span class="andes-card-foot">
+                    <strong>${escapeHtml(m.label)}</strong>
+                  </span>
+                </button>`;
+              }).join('')}
+            </div>
 
-          <div class="andes-market-actions">
-            ${canTakeSingle ? `
-              <button type="button" class="primary-btn" style="background:#d9702c;" id="btn-take-one">
-                Coger 1 ${escapeHtml(ITEM_META[s.market[uiMarketSel[0]]].label)}
-              </button>
-            ` : ''}
-            ${canAct && llamasInMarket > 0 ? `
-              <button type="button" class="teal-btn" style="background:#22997a;" id="btn-take-llamas">
-                Coger las ${llamasInMarket} Llama${llamasInMarket > 1 ? 's' : ''}
-              </button>
-            ` : ''}
-            ${exchangeMode ? `
-              <button type="button" class="primary-btn" id="btn-do-exchange" ${canConfirmExchange ? '' : 'disabled'}>
-                Confirmar intercambio (${giveTotal}/${uiMarketSel.length})
-              </button>
-              <button type="button" class="ghost-btn" id="btn-clear-sel">Cancelar</button>
-            ` : ''}
-          </div>
-        </section>
+            <div class="andes-market-actions">
+              ${canTakeSingle ? `
+                <button type="button" class="primary-btn" style="background:#d9702c;" id="btn-take-one">
+                  Coger 1 ${escapeHtml(ITEM_META[s.market[uiMarketSel[0]]].label)}
+                </button>
+              ` : ''}
+              ${canAct && llamasInMarket > 0 ? `
+                <button type="button" class="teal-btn" style="background:#22997a;" id="btn-take-llamas">
+                  Coger las ${llamasInMarket} Llama${llamasInMarket > 1 ? 's' : ''}
+                </button>
+              ` : ''}
+              ${exchangeMode ? `
+                <button type="button" class="primary-btn" id="btn-do-exchange" ${canConfirmExchange ? '' : 'disabled'}>
+                  Confirmar intercambio (${giveTotal}/${uiMarketSel.length})
+                </button>
+                <button type="button" class="ghost-btn" id="btn-clear-sel">Cancelar</button>
+              ` : ''}
+            </div>
+          </section>
+
+          <section class="panel andes-hand-panel">
+            <div class="andes-zone-title">
+              <span>Tu mano (${escapeHtml(names[viewer])}) · ${myHandTotal}/7</span>
+              <small>${exchangeMode
+                ? `Elige ${uiMarketSel.length} para dar (llevas ${giveTotal})`
+                : 'Pulsa una carta para vender ese tipo'}</small>
+            </div>
+
+            <div class="andes-hand-tray">
+              ${myHandCards.length ? myHandCards.map((card) => {
+                const m = ITEM_META[card.type];
+                const givenCount = uiGiveGoods[card.type] || 0;
+                const isSelectedGive = exchangeMode && card.idxInType < givenCount;
+                const isSelectedSell = !exchangeMode && uiSellType === card.type;
+                return `<button type="button"
+                  class="andes-card andes-hand-card ${isSelectedSell ? 'selected-sell' : ''} ${isSelectedGive ? 'selected-give' : ''}"
+                  style="--card-bg:${m.bg};--card-fg:${m.text};"
+                  data-hand-card="${card.type}"
+                  data-hand-idx="${card.idxInType}"
+                  ${canAct ? '' : 'disabled'}>
+                  <span class="andes-card-art">
+                    <img src="${m.img}" alt="${escapeHtml(m.label)}" />
+                    ${isSelectedGive ? `<span class="andes-card-tag is-dark">DAR</span>` : (isSelectedSell ? `<span class="andes-card-tag is-sell">VENDER</span>` : '')}
+                  </span>
+                  <span class="andes-card-foot">
+                    <strong>${escapeHtml(m.label)}</strong>
+                  </span>
+                </button>`;
+              }).join('') : `<div class="andes-empty-hand">Todavía no tienes cartas de mercancía en la mano.</div>`}
+
+              ${s.llamas[viewer] > 0 ? `
+                <button type="button"
+                  class="andes-card andes-hand-card andes-llama-pile ${uiGiveLlamas > 0 ? 'selected-give' : ''}"
+                  style="--card-bg:#e07a32;--card-fg:#fff;"
+                  id="btn-hand-llama-toggle"
+                  ${(canAct && exchangeMode) ? '' : 'disabled'}>
+                  <span class="andes-card-art">
+                    <img src="${ITEM_META.llama.img}" alt="Llamas" />
+                    <span class="andes-card-tag">${s.llamas[viewer]} Llama${s.llamas[viewer] > 1 ? 's' : ''}</span>
+                  </span>
+                  <span class="andes-card-foot">
+                    <strong>${exchangeMode && uiGiveLlamas > 0 ? `Dar ${uiGiveLlamas}` : 'Tu manada'}</strong>
+                  </span>
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="andes-hand-footer">
+              ${uiSellType && !exchangeMode ? `
+                <button type="button" class="primary-btn" style="background:${ITEM_META[uiSellType].bg};color:${ITEM_META[uiSellType].text};" id="btn-confirm-sell" ${canConfirmSell ? '' : 'disabled'}>
+                  ${canConfirmSell
+                    ? `Vender ${sellHave} ${escapeHtml(ITEM_META[uiSellType].label)}${sellHave >= 3 ? ' (+bonus combo)' : ''}`
+                    : `Mínimo ${ITEM_META[uiSellType].minSell} ${escapeHtml(ITEM_META[uiSellType].label)}`}
+                </button>
+                <button type="button" class="ghost-btn" id="btn-cancel-sell">Quitar</button>
+              ` : ''}
+              <span class="andes-opp-note">Rival: ${s.hiddenHandCounts?.[other] ?? handCount(s.hands[other])} cartas + ${s.llamas[other]} Llamas</span>
+            </div>
+          </section>
+        </div>
       </div>
-
-      <!-- Zona inferior a ancho completo: TU MANO REAL CON TODAS LAS CARTAS -->
-      <section class="panel andes-hand-panel">
-        <div class="andes-zone-title">
-          <span>Tu mano (${escapeHtml(names[viewer])}) · ${myHandTotal}/7 cartas</span>
-          <small>${exchangeMode
-            ? `Pulsa tus cartas para entregar ${uiMarketSel.length} a cambio (llevas ${giveTotal})`
-            : 'Pulsa una carta para seleccionar todas las de ese tipo y venderlas'}</small>
-        </div>
-
-        <div class="andes-hand-tray">
-          ${myHandCards.length ? myHandCards.map((card) => {
-            const m = ITEM_META[card.type];
-            const givenCount = uiGiveGoods[card.type] || 0;
-            const isSelectedGive = exchangeMode && card.idxInType < givenCount;
-            const isSelectedSell = !exchangeMode && uiSellType === card.type;
-            return `<button type="button"
-              class="andes-card andes-hand-card ${isSelectedSell ? 'selected-sell' : ''} ${isSelectedGive ? 'selected-give' : ''}"
-              style="--card-bg:${m.bg};--card-fg:${m.text};"
-              data-hand-card="${card.type}"
-              data-hand-idx="${card.idxInType}"
-              ${canAct ? '' : 'disabled'}>
-              <span class="andes-card-art">
-                <img src="${m.img}" alt="${escapeHtml(m.label)}" />
-                ${isSelectedGive ? `<span class="andes-card-tag is-dark">DAR</span>` : (isSelectedSell ? `<span class="andes-card-tag is-sell">VENDER</span>` : '')}
-              </span>
-              <span class="andes-card-foot">
-                <strong>${escapeHtml(m.label)}</strong>
-              </span>
-            </button>`;
-          }).join('') : `<div class="andes-empty-hand">Todavía no tienes cartas de mercancía en la mano.</div>`}
-
-          ${s.llamas[viewer] > 0 ? `
-            <button type="button"
-              class="andes-card andes-hand-card andes-llama-pile ${uiGiveLlamas > 0 ? 'selected-give' : ''}"
-              style="--card-bg:#e07a32;--card-fg:#fff;"
-              id="btn-hand-llama-toggle"
-              ${(canAct && exchangeMode) ? '' : 'disabled'}>
-              <span class="andes-card-art">
-                <img src="${ITEM_META.llama.img}" alt="Llamas" />
-                <span class="andes-card-tag">${s.llamas[viewer]} Llama${s.llamas[viewer] > 1 ? 's' : ''}</span>
-              </span>
-              <span class="andes-card-foot">
-                <strong>${exchangeMode && uiGiveLlamas > 0 ? `Dar ${uiGiveLlamas}` : 'Tu manada'}</strong>
-              </span>
-            </button>
-          ` : ''}
-        </div>
-
-        <div class="andes-hand-footer">
-          ${uiSellType && !exchangeMode ? `
-            <button type="button" class="primary-btn" style="background:${ITEM_META[uiSellType].bg};color:${ITEM_META[uiSellType].text};" id="btn-confirm-sell" ${canConfirmSell ? '' : 'disabled'}>
-              ${canConfirmSell
-                ? `Vender ${sellHave} ${escapeHtml(ITEM_META[uiSellType].label)}${sellHave >= 3 ? ' (+bonus combo)' : ''}`
-                : `Necesitas mínimo ${ITEM_META[uiSellType].minSell} ${escapeHtml(ITEM_META[uiSellType].label)}`}
-            </button>
-            <button type="button" class="ghost-btn" id="btn-cancel-sell">Quitar selección</button>
-          ` : ''}
-          <span class="andes-opp-note">Rival (${escapeHtml(names[other])}): ${s.hiddenHandCounts?.[other] ?? handCount(s.hands[other])} cartas ocultas + ${s.llamas[other]} Llamas</span>
-        </div>
-      </section>
     </div>
   `;
 

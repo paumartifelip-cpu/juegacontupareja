@@ -664,27 +664,19 @@ function renderCurrent() {
     const g = GAMES[state.currentGameId];
     const inOnline = net.isOnline();
     appEl.innerHTML = `
-      <div class="in-game-hero store-game-hero ${g.darkText ? 'dark-text' : ''}" style="--grad:${g.grad};--c:${g.color};">
-        <div class="in-game-hero-left">
-          <img src="${g.icon}" alt="${escapeHtml(g.name)}" />
-          <div>
-            <small>${inOnline ? `Online · ${escapeHtml(state.roomCode)}` : state.playMode === 'bot' ? 'Contra la máquina' : 'En pareja (local)'}</small>
-            <h2>${escapeHtml(g.name)}</h2>
-          </div>
+      <div class="compact-game-bar">
+        <div class="game-view-tabs" style="margin-bottom:0;">
+          <button type="button" class="gvt-btn ${state.gameTab === 'play' ? 'active' : ''}" id="tab-play">Jugar</button>
+          <button type="button" class="gvt-btn ${state.gameTab === 'howto' ? 'active' : ''}" id="tab-howto">Cómo jugar</button>
         </div>
-        <div class="in-game-hero-actions">
+        <div class="compact-game-actions">
           ${!inOnline ? `
-            <button type="button" class="in-game-back-btn" id="btn-toggle-bot">
+            <button type="button" class="ghost-btn" id="btn-toggle-bot">
               ${state.playMode === 'bot' ? 'Cambiar a en pareja' : 'Cambiar a vs máquina'}
             </button>
           ` : ''}
-          <button type="button" class="in-game-back-btn" id="btn-in-game-back">‹ Hoy</button>
+          <button type="button" class="ghost-btn" id="btn-in-game-back">‹ Inicio</button>
         </div>
-      </div>
-
-      <div class="game-view-tabs">
-        <button type="button" class="gvt-btn ${state.gameTab === 'play' ? 'active' : ''}" id="tab-play">Jugar</button>
-        <button type="button" class="gvt-btn ${state.gameTab === 'howto' ? 'active' : ''}" id="tab-howto">Cómo jugar</button>
       </div>
 
       <div id="game-mount"></div>
