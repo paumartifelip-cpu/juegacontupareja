@@ -54,6 +54,7 @@ const state = {
   gameState: null,
   showRules: false, // panel de reglas: cada pantalla el suyo
   movesMade: 0,
+  joining: false, // entrando en una sala desde un enlace
   paused: null, // partida que el invitado ha dejado abierta al ir a la portada
   handoverTo: null, // jugador que debe coger el dispositivo en modo local
   prefillCode: new URLSearchParams(window.location.search).get('sala') || '',
@@ -177,8 +178,7 @@ const net = new NetManager({
   onPeerJoin() {
     clearTimeout(botTimer);
     sfx.gem();
-    showToast('Tu pareja está conectada en la sala.');
-    state.tab = 'home';
+    showToast('Tu pareja está en la sala.');
     state.playMode = 'online';
     if (net.mode === 'host' && state.currentGameId && state.gameState) {
       sendGuestSync();
@@ -251,9 +251,12 @@ const net = new NetManager({
   },
 });
 
+const inviteUrl = () => `${window.location.origin}${window.location.pathname}?sala=${state.roomCode}`;
+const whatsappUrl = () => `https://wa.me/?text=${encodeURIComponent(`¡Vamos a jugar! Pulsa aquí y entras en mi sala: ${inviteUrl()}`)}`;
+
 function copyInviteLink() {
   if (!state.roomCode) return;
-  const url = `${window.location.origin}${window.location.pathname}?sala=${state.roomCode}`;
+  const url = inviteUrl();
   navigator.clipboard?.writeText(url).then(() => {
     sfx.click();
     showToast(`Enlace de sala ${state.roomCode} copiado`);
@@ -415,13 +418,19 @@ function renderHome() {
   const canPick = !isGuest();
 
   appEl.innerHTML = `
+    ${net.mode === 'host' && net.isOnline() ? `
+      <div class="store-guest-banner">
+        <strong>${escapeHtml(state.names[1])} ya está en la sala</strong>
+        <span>Elige un juego y empezáis los dos a la vez.</span>
+      </div>
+    ` : ''}
     ${isGuest() ? `
       <div class="store-guest-banner">
-        <strong>Conectado con ${escapeHtml(state.names[0])}</strong>
+        <strong>Estás en la sala con ${escapeHtml(state.names[0])}</strong>
         ${state.paused ? `
           <span>Tenéis una partida de ${escapeHtml(GAMES[state.paused.gameId].name)} en marcha.</span>
           <button type="button" class="primary-btn" id="btn-resume-game">Volver a la partida</button>
-        ` : '<span>Esperando a que el anfitrión elija un juego para empezar...</span>'}
+        ` : '<span>Espera un momento: está eligiendo el juego.</span>'}
       </div>
     ` : ''}
 
@@ -447,7 +456,7 @@ function renderHome() {
         <span>${state.roomStatus === 'online' ? `Conectado con ${escapeHtml(state.names[1 - net.myPlayerIndex])}` : 'Crea una sala online en un clic y manda el enlace a tu pareja.'}</span>
       </div>
       <div class="own-strip-actions">
-        <button type="button" class="primary-btn" id="row-create">${state.roomCode ? 'Copiar enlace' : 'Crear sala'}</button>
+        <button type="button" class="primary-btn" id="row-create">${state.roomCode ? 'Ver sala' : 'Crear sala'}</button>
         <button type="button" class="secondary-btn" id="row-join">Tengo código</button>
       </div>
     </section>
@@ -475,7 +484,7 @@ function renderHome() {
     setTimeout(() => quickCodeInput?.focus(), 60);
   });
   appEl.querySelector('#row-create')?.addEventListener('click', () => {
-    if (state.roomCode) copyInviteLink();
+    if (state.roomCode) navigateTab('room');
     else openRoom();
   });
   appEl.querySelectorAll('[data-start-game]').forEach(btn => {
@@ -495,35 +504,69 @@ function renderGamesCatalog() {
   });
 }
 
+// Un sitio de la sala: con nombre si hay alguien, vacío y latiendo si se espera a alguien.
+const roomSeat = (name, label) => `
+  <div class="room-seat ${name ? 'is-in' : ''}">
+    <span class="room-seat-face" aria-hidden="true">${name ? escapeHtml(name[0].toUpperCase()) : '?'}</span>
+    <strong>${escapeHtml(name || 'Tu pareja')}</strong>
+    <small>${label}</small>
+  </div>`;
+
 function renderRoom() {
-  appEl.innerHTML = `
-    <div class="room-card store-room-card">
-      <div class="room-code-big">
-        <small>${state.roomStatus === 'online' ? `Conectado con ${escapeHtml(state.names[1 - net.myPlayerIndex])}` : state.roomStatus === 'waiting' ? 'Comparte este código con tu pareja' : 'Sin sala activa'}</small>
-        <strong>${escapeHtml(state.roomCode || '· · · · ·')}</strong>
+  const both = state.roomStatus === 'online';
+  const host = net.mode !== 'guest';
+  const nameInput = `<input id="input-name" class="input" type="text" maxlength="20" value="${state.myName === DEFAULT_NAME ? '' : escapeHtml(state.myName)}" placeholder="Tu nombre" aria-label="Tu nombre" />`;
+
+  let body;
+  if (state.joining) {
+    body = '<h2>Entrando en la sala...</h2>';
+  } else if (!state.roomCode) {
+    body = `
+      <h2>Jugar online</h2>
+      <p>Crea una sala y manda el enlace. Cuando tu pareja lo abra, entra sola.</p>
+      ${nameInput}
+      <button type="button" class="primary-btn" id="btn-create-room">Crear sala</button>
+      <div class="room-join">
+        <small>¿Te han dado un código?</small>
+        <div>
+          <input id="input-code" class="input" type="text" maxlength="6" placeholder="ABCDE" aria-label="Código de sala" value="${escapeHtml(state.prefillCode)}" />
+          <button type="button" class="secondary-btn" id="btn-join-room">Entrar</button>
+        </div>
+      </div>`;
+  } else {
+    body = `
+      <h2>${both ? '¡Ya estáis los dos!' : 'Estás en la sala'}</h2>
+      <div class="room-seats">
+        ${roomSeat(state.myName, 'Tú')}
+        ${roomSeat(both ? state.names[1 - net.myPlayerIndex] : '', both ? 'Dentro' : 'Esperando...')}
       </div>
+      ${both ? `
+        ${host ? '<button type="button" class="primary-btn" id="btn-pick-game">Elegir juego</button>'
+          : `<p>${escapeHtml(state.names[0])} está eligiendo el juego. Se abrirá solo.</p>`}
+      ` : host ? `
+        <a class="whatsapp-btn" id="btn-whatsapp" href="${escapeHtml(whatsappUrl())}" target="_blank" rel="noopener">Enviar sala por WhatsApp</a>
+        <button type="button" class="secondary-btn" id="btn-copy">Copiar enlace</button>
+        <small>Código de la sala: <b>${escapeHtml(state.roomCode)}</b></small>
+      ` : '<p>Cuando el anfitrión vuelva, seguís jugando.</p>'}
+      ${state.myName === DEFAULT_NAME ? nameInput : ''}
+      <button type="button" class="room-exit" id="btn-back-local">Salir de la sala</button>`;
+  }
+  appEl.innerHTML = `<div class="room-card store-room-card room-view">${body}</div>`;
 
-      ${state.roomCode ? `
-        <button type="button" class="primary-btn" id="btn-copy">Copiar enlace de invitación</button>
-      ` : ''}
-
-      <input id="input-name" class="input" type="text" maxlength="20" value="${state.myName === DEFAULT_NAME ? '' : escapeHtml(state.myName)}" placeholder="Escribe tu nombre" />
-      <button type="button" class="primary-btn" id="btn-create-room">${state.roomCode ? 'Crear nueva sala' : 'Crear sala online'}</button>
-
-      <input id="input-code" class="input" type="text" maxlength="6" placeholder="Código (ej: ABCDE)" value="${escapeHtml(state.prefillCode)}" style="text-transform:uppercase;letter-spacing:0.1em;" />
-      <button type="button" class="teal-btn" id="btn-join-room">Unirme a la sala</button>
-
-      ${state.roomStatus !== 'local' ? `
-        <button type="button" class="secondary-btn" id="btn-back-local">Cerrar sala y volver a local</button>
-      ` : ''}
-    </div>
-  `;
-
-  appEl.querySelector('#input-name')?.addEventListener('input', (e) => {
-    state.myName = cleanText(e.target.value, 20, DEFAULT_NAME);
+  const nameEl = appEl.querySelector('#input-name');
+  nameEl?.addEventListener('input', () => {
+    state.myName = cleanText(nameEl.value, 20, DEFAULT_NAME);
     safeSet('mpd_name', state.myName);
+    net.myName = state.myName;
+  });
+  nameEl?.addEventListener('change', () => {
+    if (!inSession()) return;
+    state.names[net.myPlayerIndex] = state.myName;
+    if (net.isOnline()) net.send({ type: 'hello', name: state.myName, clientId: net.clientId });
+    renderCurrent();
   });
   appEl.querySelector('#btn-copy')?.addEventListener('click', copyInviteLink);
+  appEl.querySelector('#btn-pick-game')?.addEventListener('click', () => navigateTab('home'));
   appEl.querySelector('#btn-create-room')?.addEventListener('click', openRoom);
   appEl.querySelector('#btn-join-room')?.addEventListener('click', () => joinWithCode(appEl.querySelector('#input-code')?.value));
   appEl.querySelector('#btn-back-local')?.addEventListener('click', () => {
@@ -691,13 +734,18 @@ async function withRoom(task, okToast) {
     showToast(err.message || 'No se pudo conectar con la sala');
   } finally {
     roomBusy = false;
+    state.joining = false;
     renderCurrent();
   }
 }
 
 function openRoom() {
   state.names = [state.myName, 'Pareja'];
-  return withRoom(() => net.createRoom(state.myName), 'Sala creada. Envía el enlace a tu pareja.');
+  return withRoom(async () => {
+    await net.createRoom(state.myName);
+    state.playMode = 'online';
+    state.tab = 'room';
+  }, 'Sala creada');
 }
 
 function joinWithCode(raw) {
@@ -705,7 +753,7 @@ function joinWithCode(raw) {
   return withRoom(async () => {
     await net.joinRoom(raw, state.myName);
     state.prefillCode = '';
-    state.tab = 'home';
+    state.tab = 'room';
     searchModal.classList.add('hidden');
     quickCodeInput.value = '';
   }, 'Conectados');
@@ -727,7 +775,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') setDrawerOpen(false);
 });
 
-pillRoom?.addEventListener('click', copyInviteLink);
+pillRoom?.addEventListener('click', () => navigateTab('room'));
 pillMode?.addEventListener('click', () => {
   if (inSession()) {
     navigateTab('room');
@@ -788,12 +836,20 @@ chatForm.addEventListener('submit', (e) => {
 renderCurrent();
 
 // Si esta pestaña tenía una sala abierta (recarga, vuelta desde otra app), se recupera su sitio.
+// Si abre el enlace de una sala, entra directamente, sin escribir nada.
 const savedRoom = net.savedRoom();
-if (savedRoom) {
+const linkCode = state.prefillCode.trim().toUpperCase();
+if (linkCode && savedRoom?.code !== linkCode) {
+  state.joining = true;
+  renderCurrent();
+  joinWithCode(linkCode).then(() => {
+    if (net.roomCode) history.replaceState(null, '', window.location.pathname);
+  });
+} else if (savedRoom) {
   state.playMode = 'online';
   state.names = [state.myName, 'Pareja'];
   state.prefillCode = '';
-  state.tab = 'home';
+  state.tab = 'room';
   const restored = savedRoom.mode === 'host' && restoreHostGame(savedRoom.code);
   withRoom(() => net.resume(state.myName), restored
     ? `Sala ${savedRoom.code} recuperada con vuestra partida.`
