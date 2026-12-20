@@ -3650,24 +3650,101 @@ body.appstore-body {
   flex-direction: column;
   gap: 12px;
 }
+/* Real tall poker/board-game playing cards inside Oro de los Andes (v28) */
+.andes-card {
+  position: relative;
+  aspect-ratio: 2.5 / 3.5;
+  border-radius: 14px;
+  border: 1.5px solid rgba(27, 31, 42, 0.16);
+  background: #fffdf9;
+  box-shadow: 0 3px 0 rgba(27, 31, 42, 0.08);
+  color: var(--ink);
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  text-align: center;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.andes-card::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(27, 31, 42, 0.06);
+  pointer-events: none;
+}
+.andes-card:hover:not(:disabled) {
+  transform: translateY(-8px) scale(1.03);
+  border-color: var(--card-bg);
+  box-shadow: 0 10px 18px rgba(27, 31, 42, 0.12);
+  z-index: 6;
+}
+.andes-card.selected {
+  border: 2.5px solid var(--ink);
+  transform: translateY(-10px) scale(1.04);
+  box-shadow: 0 10px 18px rgba(27, 31, 42, 0.16);
+  z-index: 8;
+}
+.andes-card-art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--card-bg, #e07a32);
+}
+.andes-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.andes-card-foot {
+  padding: 3px 2px 2px;
+  border-top: 1px solid rgba(27, 31, 42, 0.08);
+}
+.andes-card strong {
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  display: block;
+}
+
 .andes-hand-tray {
   display: flex;
   flex-wrap: nowrap;
-  gap: 12px;
+  gap: 0;
   overflow-x: auto;
-  padding: 10px 4px 10px;
+  padding: 16px 14px 12px;
 }
 .andes-hand-card {
-  width: 118px;
-  flex: 0 0 118px;
+  width: 122px;
+  flex: 0 0 122px;
+  margin-left: -14px;
+}
+.andes-hand-card:first-child {
+  margin-left: 0;
+}
+.andes-hand-card:hover:not(:disabled) {
+  transform: translateY(-14px) scale(1.05);
+  margin-right: 10px;
 }
 .andes-hand-card.selected-sell {
-  border: 3px solid var(--card-bg);
-  transform: translateY(-8px);
+  border: 2.5px solid var(--card-bg);
+  transform: translateY(-14px);
+  z-index: 10;
 }
 .andes-hand-card.selected-give {
-  border: 3px solid #2b7ec9;
-  transform: translateY(-8px);
+  border: 2.5px solid #2b7ec9;
+  transform: translateY(-14px);
+  z-index: 10;
+}
+.andes-llama-pile {
+  margin-left: 18px !important;
 }
 .andes-card-tag.is-dark { background: #2b7ec9; color: #ffffff; }
 .andes-card-tag.is-sell { background: var(--card-bg); color: var(--card-fg); }
