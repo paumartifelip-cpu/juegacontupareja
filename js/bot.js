@@ -11,6 +11,7 @@ import { canAfford, hasEmptyBoardCell, totalTokens } from './games/ladronesManta
 import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js?v=17';
 import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js?v=17';
 import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js?v=18';
+import { getLegalPawnMoves as getFugaMoves, shortestPath as fugaShortestPath, canPlaceWall as fugaCanPlaceWall, SIZE as FUGA_SIZE } from './games/fugaCarcel.js?v=34';
 
 // ---- 1. Cita Sorpresa (Flow / Player 1) ----
 function maxSafeMoveSteps(s) {
@@ -662,6 +663,61 @@ export function pickOroAndesAction(s) {
   return null;
 }
 
+// ---- 8. Fuga de la Cárcel (Quoridor — real BFS shortest-path AI) ----
+export function pickFugaCarcelAction(s) {
+  if (s.status !== 'playing' || s.turn !== 1) return null;
+  const moves = getFugaMoves(s, 1);
+  if (!moves.length) return null;
+
+  const p0Dist = fugaShortestPath(s.walls, s.pawns[0], 0).dist;
+  const p1Dist = fugaShortestPath(s.walls, s.pawns[1], FUGA_SIZE - 1).dist;
+
+  // Instant win check!
+  const winMove = moves.find(m => m.y === FUGA_SIZE - 1);
+  if (winMove) return { type: 'move', x: winMove.x, y: winMove.y };
+
+  // Consider placing a steel barrier wall when Player 0 is closer or threatening escape
+  if (s.wallsLeft[1] > 0 && (p0Dist <= p1Dist + 1 || (p0Dist <= 4 && Math.random() < 0.75))) {
+    const p0Path = fugaShortestPath(s.walls, s.pawns[0], 0).path;
+    const focusNodes = p0Path.slice(0, 4);
+    let bestWall = null;
+    let bestGain = 1; // Only place a wall if it genuinely slows P0 down more than P1
+
+    for (const node of focusNodes) {
+      for (let dy = -1; dy <= 0; dy++) {
+        for (let dx = -1; dx <= 0; dx++) {
+          const wx = node.x + dx;
+          const wy = node.y + dy;
+          for (const dir of ['h', 'v']) {
+            if (!fugaCanPlaceWall(s, 1, wx, wy, dir)) continue;
+            const testWalls = [...s.walls, { x: wx, y: wy, dir, owner: 1 }];
+            const newP0 = fugaShortestPath(testWalls, s.pawns[0], 0).dist;
+            const newP1 = fugaShortestPath(testWalls, s.pawns[1], FUGA_SIZE - 1).dist;
+            const gain = (newP0 - p0Dist) - (newP1 - p1Dist);
+            if (gain > bestGain) {
+              bestGain = gain;
+              bestWall = { type: 'placeWall', x: wx, y: wy, dir };
+            }
+          }
+        }
+      }
+    }
+    if (bestWall) return bestWall;
+  }
+
+  // Otherwise step along the shortest path to y = 8
+  let bestMove = moves[0];
+  let bestDist = Infinity;
+  for (const m of moves) {
+    const d = fugaShortestPath(s.walls, m, FUGA_SIZE - 1).dist;
+    if (d < bestDist) {
+      bestDist = d;
+      bestMove = m;
+    }
+  }
+  return { type: 'move', x: bestMove.x, y: bestMove.y };
+}
+
 export function pickBotAction(gameId, state) {
   if (gameId === 'citaSorpresa') return pickCitaSorpresaAction(state);
   if (gameId === 'ito') return pickItoBotAction(state);
@@ -670,5 +726,6 @@ export function pickBotAction(gameId, state) {
   if (gameId === 'pulpos') return pickPulposAction(state);
   if (gameId === 'guerraRebajas') return pickGuerraRebajasAction(state);
   if (gameId === 'oroAndes') return pickOroAndesAction(state);
+  if (gameId === 'fugaCarcel') return pickFugaCarcelAction(state);
   return null;
 }

@@ -20,6 +20,7 @@ import * as lm from '../js/games/ladronesManta.js';
 import * as pu from '../js/games/pulpos.js';
 import * as gr from '../js/games/guerraRebajas.js';
 import * as oa from '../js/games/oroAndes.js';
+import * as fc from '../js/games/fugaCarcel.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -224,6 +225,19 @@ function runRedactionSuite() {
   const redOa1 = redactStateForPlayer('oroAndes', sOa, 1);
   assert(oa.handCount(redOa1.hands[0]) === 0 && redOa1.hiddenHandCounts[0] === oa.handCount(sOa.hands[0]), 'Guest cannot see Host Oro de los Andes cards');
   assert(redOa1.deck.every(c => c === '?'), 'Guest cannot peek Oro de los Andes deck');
+
+  // 7. Fuga de la Cárcel (Quoridor) official anti-trap & diagonal jump tests
+  const sFc = fc.createInitialState();
+  sFc.walls = [
+    { x: 3, y: 1, dir: 'h', owner: 0 },
+    { x: 3, y: 0, dir: 'v', owner: 0 },
+    { x: 5, y: 0, dir: 'v', owner: 0 }, // Wait: check enclosing P1 at (4,0)
+  ];
+  assert(fc.canPlaceWall(sFc, 0, 4, 0, 'v') === false, 'Quoridor rejects overlapping vertical wall');
+  sFc.pawns = [{ x: 4, y: 4 }, { x: 4, y: 3 }];
+  sFc.walls = [{ x: 4, y: 2, dir: 'h', owner: 1 }];
+  const jumpMoves = fc.getLegalPawnMoves(sFc, 0);
+  assert(jumpMoves.some(m => m.x === 3 && m.y === 3) && jumpMoves.some(m => m.x === 5 && m.y === 3), 'Quoridor allows diagonal jump when straight jump is blocked by a wall');
 }
 
 // ============================================================================
@@ -618,6 +632,53 @@ function runGlobalTournament() {
     report.oroAndes = { games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, stuck };
   }
 
+  // 8. Fuga de la Cárcel / Quoridor 9x9 (50 full matches)
+  {
+    let finished = 0, p0Wins = 0, p1Wins = 0, stuck = 0;
+    for (let g = 0; g < GAMES_PER_TYPE; g++) {
+      const names = pairNames(g);
+      let s = fc.createInitialState();
+      fuzzAll(fc, s);
+      let guard = 0;
+      while (s.status === 'playing' && guard++ < 220) {
+        if (guard % 12 === 1) smokeRenderBothClients('fugaCarcel', fc, s, names);
+        if (s.turn === 1) {
+          const a = pickBotAction('fugaCarcel', s);
+          if (!a) { stuck++; break; }
+          s = fc.applyAction(s, a, 1).state;
+        } else {
+          const temp = {
+            ...s,
+            turn: 1,
+            pawns: [
+              { x: s.pawns[1].x, y: fc.SIZE - 1 - s.pawns[1].y },
+              { x: s.pawns[0].x, y: fc.SIZE - 1 - s.pawns[0].y },
+            ],
+            wallsLeft: [s.wallsLeft[1], s.wallsLeft[0]],
+            walls: s.walls.map(w => ({
+              x: w.x,
+              y: fc.SIZE - 2 - w.y,
+              dir: w.dir,
+              owner: 1 - w.owner,
+            })),
+          };
+          const a0 = pickBotAction('fugaCarcel', temp);
+          if (!a0) { stuck++; break; }
+          const mapped = a0.type === 'move'
+            ? { type: 'move', x: a0.x, y: fc.SIZE - 1 - a0.y }
+            : { type: 'placeWall', x: a0.x, y: fc.SIZE - 2 - a0.y, dir: a0.dir };
+          s = fc.applyAction(s, mapped, 0).state;
+        }
+      }
+      smokeRenderBothClients('fugaCarcel', fc, s, names);
+      if (s.status === 'finished') {
+        finished++;
+        if (s.winner === 0) p0Wins++; else p1Wins++;
+      } else stuck++;
+    }
+    report.fugaCarcel = { games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, stuck };
+  }
+
   return report;
 }
 
@@ -676,7 +737,7 @@ console.log('[OK] Suite C: Adversarial Fuzz & Official Rule-Edge Protections');
 const tournament = runGlobalTournament();
 const totalFinished = Object.values(tournament).reduce((a, r) => a + r.finished, 0);
 const totalStuck = Object.values(tournament).reduce((a, r) => a + r.stuck, 0);
-console.log(`[OK] Suite D: Global 50-Country Tournament (${totalFinished}/350 matches finished, ${totalStuck} deadlocks)`);
+console.log(`[OK] Suite D: Global 50-Country Tournament (${totalFinished}/400 matches finished, ${totalStuck} deadlocks)`);
 console.log(JSON.stringify(tournament, null, 2));
 
 const audit = runRepoAudit();

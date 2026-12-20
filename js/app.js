@@ -1,7 +1,7 @@
 import { NetManager } from './net.js?v=21';
 import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=21';
-import { pickBotAction } from './bot.js?v=21';
-import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=21';
+import { pickBotAction } from './bot.js?v=34';
+import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=34';
 import * as citaSorpresa from './games/citaSorpresa.js?v=21';
 import * as ito from './games/ito.js?v=21';
 import * as nuestroPiso from './games/nuestroPiso.js?v=21';
@@ -9,6 +9,7 @@ import * as ladronesManta from './games/ladronesManta.js?v=21';
 import * as pulpos from './games/pulpos.js?v=21';
 import * as guerraRebajas from './games/guerraRebajas.js?v=21';
 import * as oroAndes from './games/oroAndes.js?v=33';
+import * as fugaCarcel from './games/fugaCarcel.js?v=34';
 
 const GAMES = {
   oroAndes: {
@@ -108,6 +109,20 @@ const GAMES = {
     grad: 'linear-gradient(155deg, #f7cb57 0%, #f0b429 100%)',
     btnBg: '#f0b429',
     darkText: true,
+  },
+  fugaCarcel: {
+    id: 'fugaCarcel',
+    mod: fugaCarcel,
+    icon: 'assets/icon-fuga.svg',
+    guide: 'assets/guide-fuga.svg',
+    name: 'Fuga de la Cárcel',
+    short: 'Fuga de la Cárcel',
+    kind: 'Estrategia',
+    meta: 'Tablero 9x9 y 10 barrotes',
+    color: '#3f4a5c',
+    grad: 'linear-gradient(155deg, #566378 0%, #343d4d 100%)',
+    btnBg: '#3f4a5c',
+    darkText: false,
   },
 };
 
@@ -211,6 +226,16 @@ const HOW_TO = {
       { n: '2', title: 'Límite de 7 cartas y poder de las Llamas', body: 'No puedes tener más de 7 mercancías en mano, pero las Llamas van aparte. Sirven para hacer intercambios grandes y quien tenga más al final gana +5 puntos.' },
       { n: '3', title: 'Los 3 caros pagan más pero mínimo 2', body: 'Oro Inca, Esmeraldas y Plata solo se venden si juntas al menos 2 cartas. Las fichas de cada pila van bajando de valor conforme se venden.' },
       { n: '4', title: 'Combos de 3, 4 o 5+ y Sellos del Sol', body: 'Al vender 3, 4 o 5+ cartas iguales ganas una ficha secreta de bonus extra. La ronda termina al vaciar 3 pilas o acabarse el mazo; gana quien consiga 2 Sellos del Sol.' },
+    ],
+  },
+  fugaCarcel: {
+    image: 'assets/guide-fuga.svg',
+    goal: 'Cruza el patio de 9x9 hasta la salida opuesta antes que tu pareja usando tus 10 barrotes para frenarla.',
+    steps: [
+      { n: '1', title: 'En tu turno: mover o poner 1 barrote', body: 'Avanza tu ficha 1 casilla en cruz (sin diagonales) o coloca uno de tus 10 barrotes de 2 casillas en horizontal o vertical.' },
+      { n: '2', title: 'Salto cara a cara', body: 'Si estás justo frente a tu pareja puedes saltarla y caer detrás. Si hay un barrote o borde detrás, puedes saltar en diagonal a su lado.' },
+      { n: '3', title: 'Regla sagrada: nunca encerrar del todo', body: 'Puedes obligar a tu pareja a dar un rodeo gigante, pero siempre debe existir al menos un camino libre hacia su salida.' },
+      { n: '4', title: 'Gana quien escape primero', body: 'El primero en pisar cualquier casilla de su fila de salida (arriba para naranja, abajo para azul) gana la partida al instante.' },
     ],
   },
 };
@@ -429,6 +454,7 @@ function handleAction(action, explicitActor = null) {
       actor = state.gameState.phase === 'setup' ? (state.gameState.setupViewer ?? 0) : state.gameState.turn;
     } else if (state.currentGameId === 'guerraRebajas') actor = state.gameState.turn;
     else if (state.currentGameId === 'oroAndes') actor = state.gameState.turn;
+    else if (state.currentGameId === 'fugaCarcel') actor = state.gameState.turn;
     else if (state.currentGameId === 'nuestroPiso') actor = state.gameState.pos[0] <= state.gameState.pos[1] ? 0 : 1;
     else if (state.currentGameId === 'ito') actor = state.gameState.localActivePlayer;
     else actor = 0;
@@ -468,13 +494,13 @@ function updateChrome() {
       storeTopSub.textContent = GAMES[state.currentGameId].meta;
     } else if (state.tab === 'games') {
       storeTopTitle.textContent = 'Juegos';
-      storeTopSub.textContent = 'Los 7 juegos oficiales para dos';
+      storeTopSub.textContent = 'Los 8 juegos oficiales para dos';
     } else if (state.tab === 'room') {
       storeTopTitle.textContent = 'Sala';
       storeTopSub.textContent = 'Juega online desde cualquier lugar';
     } else {
       storeTopTitle.textContent = 'Hoy';
-      storeTopSub.textContent = `Hola, ${state.myName} · 7 juegos listos`;
+      storeTopSub.textContent = `Hola, ${state.myName} · 8 juegos listos`;
     }
   }
 
@@ -521,7 +547,7 @@ function renderHome() {
     <div class="own-home-head">
       <div>
         <h1>¿A qué jugamos hoy?</h1>
-        <p>${escapeHtml(state.myName)} · 7 juegos oficiales para dos</p>
+        <p>${escapeHtml(state.myName)} · 8 juegos oficiales para dos</p>
       </div>
       <div class="own-mode-pills">
         <button type="button" class="own-mp ${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'active' : ''}" id="hms-bot">vs Máquina</button>

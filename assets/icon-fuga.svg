@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4a5568"/>
+      <stop offset="100%" stop-color="#242b38"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="50%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="192" cy="64" r="78" fill="#ffffff" opacity="0.08"/>
+  <!-- Cute matte runner pawn behind steel bars -->
+  <g transform="translate(128, 134)">
+    <!-- Exit light glow -->
+    <ellipse cx="0" cy="-16" rx="64" ry="52" fill="#f6ad55" opacity="0.22"/>
+    <!-- Body -->
+    <path d="M-36 54 C-36 10 -24 -6 0 -6 C24 -6 36 10 36 54 Z" fill="#f27a38"/>
+    <!-- Stripes -->
+    <rect x="-32" y="14" width="64" height="10" rx="4" fill="#fff7ed" opacity="0.9"/>
+    <rect x="-35" y="34" width="70" height="10" rx="4" fill="#fff7ed" opacity="0.9"/>
+    <!-- Head -->
+    <circle cx="0" cy="-26" r="28" fill="#fbd38d"/>
+    <circle cx="-10" cy="-28" r="4.5" fill="#1b1f2a"/>
+    <circle cx="10" cy="-28" r="4.5" fill="#1b1f2a"/>
+    <path d="M-8 -16 Q0 -10 8 -16" fill="none" stroke="#1b1f2a" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+  <!-- Steel prison bars -->
+  <rect x="38" y="28" width="14" height="200" rx="7" fill="url(#bar)"/>
+  <rect x="92" y="28" width="14" height="200" rx="7" fill="url(#bar)"/>
+  <rect x="150" y="28" width="14" height="200" rx="7" fill="url(#bar)"/>
+  <rect x="204" y="28" width="14" height="200" rx="7" fill="url(#bar)"/>
+  <!-- Crossbar -->
+  <rect x="24" y="198" width="208" height="14" rx="7" fill="#64748b"/>
+  <!-- Golden padlock spark -->
+  <circle cx="128" cy="205" r="14" fill="#f4d150"/>
+  <rect x="122" y="201" width="12" height="10" rx="3" fill="#b7791f"/>
+</svg>
