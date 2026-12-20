@@ -3525,3 +3525,175 @@ body.appstore-body {
     bottom: 122px;
   }
 }
+
+/* ========= Oro de los Andes Tabletop Layout (v27) ========= */
+.andes-scores-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.andes-score-pill {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.andes-score-pill.is-turn {
+  border: 2px solid #d9702c;
+  background: #fff9f4;
+}
+.andes-score-pill strong { display: block; font-size: 0.96rem; }
+.andes-score-pill small { display: block; font-size: 0.78rem; color: var(--muted); }
+.andes-score-nums { display: flex; align-items: center; gap: 10px; }
+.andes-seal-chip {
+  background: #fff0d6;
+  color: #9a5400;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.andes-pts-big { font-size: 1.15rem !important; font-weight: 800; color: var(--ink); }
+
+.andes-table-top {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.andes-zone-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.andes-zone-title span {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.andes-zone-title small {
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.andes-price-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.andes-price-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 14px;
+  background: #f7f6f2;
+}
+.andes-price-row.is-empty { opacity: 0.48; }
+.andes-price-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.andes-price-info strong { font-size: 0.8rem; font-weight: 800; line-height: 1; }
+.andes-coin-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.andes-mini-coin {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1.5px solid #fffdf8;
+}
+.andes-mini-coin.is-next {
+  transform: scale(1.12);
+  outline: 2px solid var(--ink);
+  margin-right: 2px;
+}
+.andes-sold-out { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+.andes-bonus-strip {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.andes-market-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.andes-market-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 40px;
+  align-items: center;
+}
+
+.andes-hand-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.andes-hand-tray {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 10px 4px 10px;
+}
+.andes-hand-card {
+  width: 118px;
+  flex: 0 0 118px;
+}
+.andes-hand-card.selected-sell {
+  border: 3px solid var(--card-bg);
+  transform: translateY(-8px);
+}
+.andes-hand-card.selected-give {
+  border: 3px solid #2b7ec9;
+  transform: translateY(-8px);
+}
+.andes-card-tag.is-dark { background: #2b7ec9; color: #ffffff; }
+.andes-card-tag.is-sell { background: var(--card-bg); color: var(--card-fg); }
+.andes-empty-hand {
+  font-size: 0.88rem;
+  color: var(--muted);
+  padding: 18px 0;
+}
+.andes-hand-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.andes-opp-note {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+@media (max-width: 980px) {
+  .andes-scores-bar { grid-template-columns: 1fr; }
+  .andes-table-top { grid-template-columns: 1fr; }
+  .andes-hand-card { width: 96px; flex: 0 0 96px; }
+}
