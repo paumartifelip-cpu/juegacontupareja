@@ -5,13 +5,13 @@ export const GOODS_ORDER = ['oro', 'esmeralda', 'plata', 'poncho', 'cacao', 'caf
 export const ALL_TYPES = [...GOODS_ORDER, 'llama'];
 
 export const ITEM_META = {
-  oro:       { label: 'Oro Inca',   short: 'Oro',   count: 6,  minSell: 2, bg: '#f4c531', text: '#1b1f2a', expensive: true },
-  esmeralda: { label: 'Esmeralda',  short: 'Esm',   count: 6,  minSell: 2, bg: '#2e9e64', text: '#ffffff', expensive: true },
-  plata:     { label: 'Plata',      short: 'Pla',   count: 6,  minSell: 2, bg: '#9aa6b2', text: '#ffffff', expensive: true },
-  poncho:    { label: 'Poncho',     short: 'Pon',   count: 8,  minSell: 1, bg: '#c94b4b', text: '#ffffff', expensive: false },
-  cacao:     { label: 'Cacao',      short: 'Cac',   count: 8,  minSell: 1, bg: '#7c4a2d', text: '#ffffff', expensive: false },
-  cafe:      { label: 'Café',       short: 'Caf',   count: 10, minSell: 1, bg: '#3f3d56', text: '#ffffff', expensive: false },
-  llama:     { label: 'Llama',      short: 'Lla',   count: 11, minSell: 0, bg: '#e07a32', text: '#ffffff', expensive: false },
+  oro:       { label: 'Oro Inca',   short: 'Oro',   count: 6,  minSell: 2, bg: '#f4c531', text: '#1b1f2a', expensive: true,  img: 'assets/andes-oro.jpg' },
+  esmeralda: { label: 'Esmeralda',  short: 'Esm',   count: 6,  minSell: 2, bg: '#2e9e64', text: '#ffffff', expensive: true,  img: 'assets/andes-esmeralda.jpg' },
+  plata:     { label: 'Plata',      short: 'Pla',   count: 6,  minSell: 2, bg: '#8ea0b2', text: '#ffffff', expensive: true,  img: 'assets/andes-plata.jpg' },
+  poncho:    { label: 'Poncho',     short: 'Pon',   count: 8,  minSell: 1, bg: '#c94b4b', text: '#ffffff', expensive: false, img: 'assets/andes-poncho.jpg' },
+  cacao:     { label: 'Cacao',      short: 'Cac',   count: 8,  minSell: 1, bg: '#8f5a38', text: '#ffffff', expensive: false, img: 'assets/andes-cacao.jpg' },
+  cafe:      { label: 'Café',       short: 'Caf',   count: 10, minSell: 1, bg: '#4c4a6b', text: '#ffffff', expensive: false, img: 'assets/andes-cafe.jpg' },
+  llama:     { label: 'Llama',      short: 'Lla',   count: 11, minSell: 0, bg: '#e07a32', text: '#ffffff', expensive: false, img: 'assets/andes-llama.jpg' },
 };
 
 // Valores oficiales de Jaipur (tope = final del array para hacer .pop())
@@ -365,8 +365,8 @@ export function renderGame(container, s, ctx) {
 
   const renderBadge = (type, extra = '') => {
     const m = ITEM_META[type];
-    return `<span style="display:inline-flex;align-items:center;gap:6px;">
-      <span style="width:11px;height:11px;border-radius:50%;background:${m.bg};display:inline-block;"></span>
+    return `<span style="display:inline-flex;align-items:center;gap:8px;">
+      <img src="${m.img}" alt="${escapeHtml(m.label)}" class="andes-mini-thumb" />
       <span>${escapeHtml(extra || m.label)}</span>
     </span>`;
   };
@@ -434,12 +434,17 @@ export function renderGame(container, s, ctx) {
               const m = ITEM_META[type];
               const isSel = uiMarketSel.includes(idx);
               const isLlama = type === 'llama';
-              return `<button type="button" class="andes-card ${isSel ? 'selected' : ''} ${isLlama ? 'llama-card' : ''}"
+              return `<button type="button" class="andes-card real-card ${isSel ? 'selected' : ''} ${isLlama ? 'llama-card' : ''}"
                 style="--card-bg:${m.bg};--card-fg:${m.text};"
                 data-m-idx="${idx}"
                 ${(!canAct || isLlama) ? 'disabled' : ''}>
-                <span class="andes-card-tag">${isLlama ? 'MANADA' : (m.minSell === 2 ? 'Mín 2' : 'Mín 1')}</span>
-                <strong>${escapeHtml(m.label)}</strong>
+                <span class="andes-card-art">
+                  <img src="${m.img}" alt="${escapeHtml(m.label)}" />
+                  <span class="andes-card-tag">${isLlama ? 'MANADA' : (m.minSell === 2 ? 'Mín 2' : 'Mín 1')}</span>
+                </span>
+                <span class="andes-card-foot">
+                  <strong>${escapeHtml(m.label)}</strong>
+                </span>
               </button>`;
             }).join('')}
           </div>
@@ -473,10 +478,10 @@ export function renderGame(container, s, ctx) {
                 const stack = s.tokens[k];
                 const nextVal = stack.length ? stack[stack.length - 1] : 0;
                 return `<div class="andes-stack ${stack.length === 0 ? 'empty' : ''}">
-                  <div class="andes-stack-dot" style="background:${m.bg};"></div>
+                  <span class="andes-token-coin" style="background:${m.bg};color:${m.text};">${stack.length ? nextVal : '-'}</span>
                   <div>
                     <strong>${escapeHtml(m.short)}</strong>
-                    <small>${stack.length ? `${nextVal} pts (${stack.length})` : 'Agotado'}</small>
+                    <small>${stack.length ? `${stack.length} fichas` : 'Agotado'}</small>
                   </div>
                 </div>`;
               }).join('')}
