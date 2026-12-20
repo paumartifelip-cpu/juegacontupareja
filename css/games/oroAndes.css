@@ -21,7 +21,7 @@ body:has(.oro-stage) { overflow: hidden; }
 .oro-stage button { font: inherit; color: inherit; cursor: pointer; }
 .oro-stage button:disabled { cursor: default; }
 
-.oro-restart { top: 18px; left: 84px; padding: 7px 14px; border-radius: 99px; font-size: 0.82rem !important; font-weight: 700; z-index: 5; }
+.oro-restart { top: 18px; left: 20px; padding: 7px 14px; border-radius: 99px; font-size: 0.82rem !important; font-weight: 700; z-index: 5; }
 
 /* Carteles */
 .oro-sign, .oro-title, .oro-btn { display: flex; align-items: center; justify-content: center; background: center / 100% 100% no-repeat; font-weight: 800; }

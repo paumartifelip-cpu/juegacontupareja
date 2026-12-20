@@ -7,7 +7,7 @@ body:has(.mesa) { overflow: hidden; }
 
 /* Barra superior, discreta sobre la escena */
 [data-game]:not([data-game='']) .store-shell { position: relative; max-width: none !important; }
-[data-game]:not([data-game='']) :is(.store-title-word, .store-date, .store-avatar-btn, #pill-mode) { display: none; }
+[data-game]:not([data-game='']) :is(.store-menu-btn, .store-title-word, .store-date, .store-avatar-btn, #pill-mode) { display: none; }
 [data-game]:not([data-game='']) :is(.store-topbar, .compact-game-bar) { z-index: 5; }
 [data-game]:not([data-game='']) .game-view-tabs { background: none; }
 [data-game]:not([data-game='']) :is(.store-menu-btn, .store-icon-btn, .gvt-btn, .ghost-btn, .mesa-restart) { background: var(--chip, #fff6e6); color: var(--chip-ink, #3a2a2e); border: 0; opacity: 1; }
@@ -38,7 +38,7 @@ body:has(.mesa) { overflow: hidden; }
 .mesa button:disabled { cursor: default; }
 .mesa img { object-fit: contain; }
 
-.mesa .mesa-restart { left: 84px; top: 18px; width: auto; height: auto; translate: none; padding: 7px 14px; border-radius: 99px; font-size: 0.82rem; z-index: 5; }
+.mesa .mesa-restart { left: 20px; top: 18px; width: auto; height: auto; translate: none; padding: 7px 14px; border-radius: 99px; font-size: 0.82rem; z-index: 5; }
 .mesa .mesa-btn, .mesa-sign { display: flex; align-items: center; justify-content: center; background: var(--btn) center / 100% 100% no-repeat; }
 .mesa .mesa-btn { font-weight: 800; font-size: calc(34 * var(--u)); color: var(--btn-ink, #3a2a2e); transition: filter 0.15s, opacity 0.15s, transform 0.15s; }
 .mesa .mesa-btn:not(:disabled):hover { filter: brightness(1.08); transform: scale(1.02); }

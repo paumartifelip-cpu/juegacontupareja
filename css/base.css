@@ -798,6 +798,8 @@ body.appstore-body {
   gap: 2px;
 }
 
+.store-guest-banner button { align-self: flex-start; margin-top: 8px; }
+
 .store-guest-banner span {
   font-size: 0.86rem;
   opacity: 0.88;

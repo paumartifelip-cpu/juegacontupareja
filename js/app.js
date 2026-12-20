@@ -54,6 +54,7 @@ const state = {
   gameState: null,
   showRules: false, // panel de reglas: cada pantalla el suyo
   movesMade: 0,
+  paused: null, // partida que el invitado ha dejado abierta al ir a la portada
   handoverTo: null, // jugador que debe coger el dispositivo en modo local
   prefillCode: new URLSearchParams(window.location.search).get('sala') || '',
 };
@@ -74,10 +75,40 @@ function clearGame() {
   state.currentGameId = null;
   state.gameState = null;
   state.handoverTo = null;
+  state.paused = null;
+}
+
+// La partida vive en el navegador del anfitrión: se guarda en su pestaña para que sobreviva a una recarga.
+const GAME_KEY = 'jcp_game';
+
+function saveHostGame() {
+  if (net.mode !== 'host' || !inSession()) return;
+  try {
+    if (state.currentGameId && state.gameState) {
+      sessionStorage.setItem(GAME_KEY, JSON.stringify({ code: net.roomCode, gameId: state.currentGameId, gameState: state.gameState, names: state.names }));
+    } else {
+      sessionStorage.removeItem(GAME_KEY);
+    }
+  } catch {}
+}
+
+function restoreHostGame(code) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(GAME_KEY) || 'null');
+    if (saved?.code !== code || !Object.hasOwn(GAMES, saved.gameId) || !saved.gameState) return false;
+    state.currentGameId = saved.gameId;
+    state.gameState = saved.gameState;
+    state.names = saved.names;
+    state.movesMade = 1;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function closeRoom(nextMode = 'local') {
   net.destroy();
+  state.paused = null;
   state.roomStatus = 'local';
   state.roomCode = null;
   state.playMode = nextMode;
@@ -183,6 +214,7 @@ const net = new NetManager({
     } else if (msg.type === 'startGame' && net.mode === 'guest') {
       if (!Object.hasOwn(GAMES, msg.gameId) || !msg.gameState) return;
       clearTimeout(botTimer);
+      state.paused = null;
       state.currentGameId = msg.gameId;
       state.gameState = sanitizeRemoteState(msg.gameState);
       state.showRules = false;
@@ -198,6 +230,7 @@ const net = new NetManager({
       }
     } else if (msg.type === 'sync' && net.mode === 'guest') {
       if (!Object.hasOwn(GAMES, msg.gameId) || !msg.gameState) return;
+      state.paused = null;
       state.currentGameId = msg.gameId;
       state.gameState = sanitizeRemoteState(msg.gameState);
       if (Array.isArray(msg.names)) {
@@ -385,7 +418,10 @@ function renderHome() {
     ${isGuest() ? `
       <div class="store-guest-banner">
         <strong>Conectado con ${escapeHtml(state.names[0])}</strong>
-        <span>Esperando a que el anfitrión elija un juego para empezar...</span>
+        ${state.paused ? `
+          <span>Tenéis una partida de ${escapeHtml(GAMES[state.paused.gameId].name)} en marcha.</span>
+          <button type="button" class="primary-btn" id="btn-resume-game">Volver a la partida</button>
+        ` : '<span>Esperando a que el anfitrión elija un juego para empezar...</span>'}
       </div>
     ` : ''}
 
@@ -425,6 +461,14 @@ function renderHome() {
 
   appEl.querySelector('#hms-bot')?.addEventListener('click', () => switchOffline('bot'));
   appEl.querySelector('#hms-local')?.addEventListener('click', () => switchOffline('local'));
+  appEl.querySelector('#btn-resume-game')?.addEventListener('click', () => {
+    const { gameId, gameState } = state.paused;
+    state.paused = null;
+    state.currentGameId = gameId;
+    state.gameState = gameState;
+    state.gameTab = 'play';
+    renderCurrent();
+  });
   appEl.querySelector('#hms-online')?.addEventListener('click', () => navigateTab('room'));
   appEl.querySelector('#row-join')?.addEventListener('click', () => {
     searchModal?.classList.remove('hidden');
@@ -496,6 +540,7 @@ function renderCurrent() {
   const typing = key && el.tagName === 'INPUT' && appEl.contains(el);
   const { value, selectionStart } = typing ? el : {};
   paint();
+  saveHostGame();
   const again = typing && appEl.querySelector(key);
   if (!again) return;
   again.value = value;
@@ -619,7 +664,11 @@ function paint() {
 
 function navigateTab(targetTab) {
   if (state.currentGameId && net.isOnline() && net.mode === 'host') net.send({ type: 'leaveGame' });
+  const paused = isGuest() && state.currentGameId
+    ? { gameId: state.currentGameId, gameState: state.gameState }
+    : state.paused;
   clearGame();
+  state.paused = paused;
   state.tab = targetTab;
   renderCurrent();
 }
@@ -637,6 +686,7 @@ async function withRoom(task, okToast) {
     sfx.gem();
     showToast(okToast);
   } catch (err) {
+    clearGame();
     closeRoom(state.playMode === 'online' ? 'local' : state.playMode);
     showToast(err.message || 'No se pudo conectar con la sala');
   } finally {
@@ -744,7 +794,8 @@ if (savedRoom) {
   state.names = [state.myName, 'Pareja'];
   state.prefillCode = '';
   state.tab = 'home';
-  withRoom(() => net.resume(state.myName), savedRoom.mode === 'host'
-    ? `Sala ${savedRoom.code} recuperada. Si estabais jugando, empezad la partida de nuevo.`
+  const restored = savedRoom.mode === 'host' && restoreHostGame(savedRoom.code);
+  withRoom(() => net.resume(state.myName), restored
+    ? `Sala ${savedRoom.code} recuperada con vuestra partida.`
     : `Has vuelto a la sala ${savedRoom.code}.`);
 }
