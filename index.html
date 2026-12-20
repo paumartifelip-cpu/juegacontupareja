@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juega con tu pareja</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=16" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <div id="toast-container" aria-live="polite"></div>
+  <div id="reaction-layer" aria-hidden="true"></div>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <button class="side-brand" id="btn-home" type="button">
+        <img class="side-brand-icon" src="assets/icon-cita-sorpresa.jpg" alt="Juega con tu pareja" />
+        <span>Juega con tu pareja</span>
+      </button>
+
+      <nav class="side-nav">
+        <button type="button" class="side-link active" data-nav="home">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+          Inicio
+        </button>
+        <button type="button" class="side-link" data-nav="room">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg>
+          Sala
+        </button>
+        <div class="side-sep-label">Juegos</div>
+        <button type="button" class="side-link" data-start-nav="citaSorpresa">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h8"/><path d="M12 15v7"/><path d="M7 3h10l-1 8a4 4 0 0 1-8 0L7 3Z"/></svg>
+          Cita Sorpresa
+        </button>
+        <button type="button" class="side-link" data-start-nav="ito">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M9.5 15a3.5 3.5 0 0 0 5 0"/></svg>
+          Mentes en Sintonía
+        </button>
+        <button type="button" class="side-link" data-start-nav="nuestroPiso">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18"/><path d="M12 3v9"/></svg>
+          Nuestro Piso
+        </button>
+        <button type="button" class="side-link" data-start-nav="ladronesManta">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10"/><path d="M2 18h20"/><path d="M4 12h16"/></svg>
+          Ladrones de Manta
+        </button>
+        <button type="button" class="side-link" data-start-nav="pulpos">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M7 14c-1 2-2 4-1 6"/><path d="M10 14c0 2-1 4 0 6"/><path d="M14 14c0 2 1 4 0 6"/><path d="M17 14c1 2 2 4 1 6"/></svg>
+          Pulpos
+        </button>
+        <button type="button" class="side-link" data-start-nav="guerraRebajas">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+          Guerra de Rebajas
+        </button>
+      </nav>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="main-top">
+        <div class="search-pill">
+          <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="quick-code-input" maxlength="6" placeholder="Unirse con código..." />
+        </div>
+
+        <div class="top-pills">
+          <div class="status-pill warm" id="pill-mode">
+            <span id="pill-mode-text">vs Máquina</span>
+          </div>
+          <div class="status-pill gold hidden" id="pill-room">
+            <span id="pill-room-text">ABCDE</span>
+          </div>
+          <button class="top-icon-btn" id="btn-leave-top" type="button" title="Volver al inicio" aria-label="Inicio">
+            <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+          </button>
+          <button class="top-avatar" id="btn-open-room" type="button" title="Sala online" aria-label="Sala">
+            <img src="assets/icon-manta.jpg" alt="Sala" />
+          </button>
+        </div>
+      </header>
+
+      <main id="app" class="main-content"></main>
+    </div>
+  </div>
+
+  <div id="chat-dock" class="chat-dock hidden">
+    <form class="chat-form" id="chat-form">
+      <input type="text" id="chat-input" maxlength="120" placeholder="Mensaje rápido..." autocomplete="off" />
+      <button type="submit" class="mini-send">Enviar</button>
+    </form>
+  </div>
+
+  <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js?v=16"></script>
+</body>
+</html>
