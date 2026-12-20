@@ -78,3 +78,8 @@ body:has(.mesa) { overflow: hidden; }
 @media (max-width: 900px) and (orientation: portrait) {
   body:has(.chat-dock:not(.hidden)) .mesa { padding-bottom: 80px; }
 }
+
+/* Dentro del juego, el código de la sala va a la izquierda, junto a Reiniciar */
+@media (min-width: 900px) {
+  [data-game]:not([data-game='']) #pill-room { position: fixed; left: 122px; top: 18px; z-index: 6; }
+}

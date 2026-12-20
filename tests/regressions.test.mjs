@@ -302,7 +302,52 @@ test('Sala: valida mensajes, limita tamaño y ritmo, y no guarda nada del chat',
   assert.ok(!JSON.stringify([...ctx.data.values()]).includes('hola'));
 });
 
-test('Sala: tercera persona rechazada, sitio del invitado reservado un rato y salas abandonadas borradas', async (t) => {
+test('Sala: nunca dice que está llena si no lo está', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const nueva = async () => {
+    const sala = new SalaLogic(fakeCtx());
+    const entra = async (role, cid, did, extra = '') => {
+      const ws = srvSocket();
+      await sala.connect(ws, conn('ABCDE', role, cid, `&did=${did}${extra}`));
+      return ws;
+    };
+    return { sala, entra, host: await entra('host', 'host-1', 'movil-pau', '&nuevo=1') };
+  };
+
+  // La pareja abre el enlace dos veces: la segunda pestaña sustituye a la primera
+  let r = await nueva();
+  const ana1 = await r.entra('guest', 'ana-1', 'movil-ana');
+  const ana2 = await r.entra('guest', 'ana-2', 'movil-ana');
+  assert.equal(ana2.out[0].t, 'ok');
+  assert.equal(ana1.out.at(-1).code, 'replaced');
+  // Un tercero de verdad sí se rechaza, salvo que diga que es la misma persona
+  assert.equal((await r.entra('guest', 'otro-1', 'movil-otro')).out[0].code, 'full');
+  assert.equal((await r.entra('guest', 'ana-3', 'tablet-ana', '&forzar=1')).out[0].t, 'ok');
+
+  // El anfitrión abre su propio enlace: cede el sitio cuando llega la pareja
+  r = await nueva();
+  const propio = await r.entra('guest', 'host-2', 'movil-pau');
+  assert.equal(propio.out[0].own, true);
+  const ana = await r.entra('guest', 'ana-1', 'movil-ana');
+  assert.equal(ana.out[0].t, 'ok');
+  assert.equal(propio.out.at(-1).code, 'ceded');
+  assert.equal(r.host.readyState, 1);
+
+  // El anfitrión cerró su pestaña y abre su enlace: vuelve como anfitrión, no como invitado
+  r = await nueva();
+  r.host.readyState = 3; await r.sala.close(r.host);
+  assert.equal((await r.entra('guest', 'host-2', 'movil-pau')).out[0].code, 'self');
+  assert.equal((await r.entra('host', 'host-2', 'movil-pau')).out[0].t, 'ok');
+  assert.equal((await r.entra('host', 'otro-1', 'movil-otro')).out[0].code, 'forbidden');
+
+  // Conexión muerta (móvil sin red): no ocupa sitio
+  r = await nueva();
+  await r.entra('guest', 'ana-1', 'movil-ana');
+  t.mock.timers.tick(LIMITS.staleMs + 1);
+  assert.equal((await r.entra('guest', 'ana-9', 'otro-navegador')).out[0].t, 'ok');
+});
+
+test('Sala: tercera persona rechazada, sitio libre al salir y salas abandonadas borradas', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   const ctx = fakeCtx();
   const sala = new SalaLogic(ctx);
@@ -311,12 +356,8 @@ test('Sala: tercera persona rechazada, sitio del invitado reservado un rato y sa
   await sala.connect(g, conn('ABCDE', 'guest', 'guestid'));
   await sala.connect(x, conn('ABCDE', 'guest', 'tercero'));
   assert.equal(x.out[0].code, 'full');
-  // El invitado se va: su sitio se guarda 2 minutos
+  // El invitado se va: su sitio queda libre al momento, sin decir que hay 2 jugadores
   g.readyState = 3; await sala.close(g);
-  const x2 = srvSocket();
-  await sala.connect(x2, conn('ABCDE', 'guest', 'tercero'));
-  assert.equal(x2.out[0].code, 'full');
-  t.mock.timers.tick(LIMITS.guestGraceMs + 1);
   const x3 = srvSocket();
   await sala.connect(x3, conn('ABCDE', 'guest', 'tercero'));
   assert.equal(x3.out[0].t, 'ok');

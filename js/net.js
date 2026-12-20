@@ -7,7 +7,7 @@
 
 const SESSION_KEY = 'jcp_room';
 const PING_MS = 15000;
-const DEAD_MS = 40000;
+const DEAD_MS = 25000; // ping sin respuesta
 const CONNECT_TIMEOUT_MS = 12000;
 const MAX_OUTBOX = 32;
 const MAX_UNACKED = 200;
@@ -22,12 +22,13 @@ const FATAL_MESSAGES = {
   gone: (c) => `La sala ${c} ya no existe (se cerró por inactividad). Crea una nueva.`,
   hostgone: (c) => `La sala ${c} se ha cerrado porque el anfitrión no ha vuelto.`,
   replaced: () => 'Has abierto esta sala en otra pestaña o dispositivo. Aquí se ha cerrado.',
+  ceded: () => 'Tu pareja ha entrado en este sitio. Tú sigues en tu otra pestaña.',
   invalid: () => 'Código de sala no válido.',
   rate: () => 'Demasiados mensajes seguidos. Vuelve a entrar en la sala.',
 };
 const CLOSE_TO_CODE = {
   4001: 'replaced', 4003: 'forbidden', 4004: 'notfound', 4008: 'rate', 4009: 'full',
-  4010: 'taken', 4011: 'self', 4400: 'invalid', 4410: 'gone', 4411: 'hostgone',
+  4010: 'taken', 4011: 'self', 4012: 'ceded', 4400: 'invalid', 4410: 'gone', 4411: 'hostgone',
 };
 
 function randomId(prefix) {
@@ -44,6 +45,20 @@ function getSessionClientId() {
     return id;
   } catch {
     return randomId('c');
+  }
+}
+
+// Identifica este navegador (todas sus pestañas), para no contar dos veces a la misma persona.
+function getDeviceId() {
+  try {
+    let id = localStorage.getItem('jcp_device_id');
+    if (!id || !/^[A-Za-z0-9_-]{4,64}$/.test(id)) {
+      id = randomId('d');
+      localStorage.setItem('jcp_device_id', id);
+    }
+    return id;
+  } catch {
+    return '';
   }
 }
 
@@ -92,6 +107,10 @@ export class NetManager {
     this.connected = false; // true cuando yo y mi pareja estamos dentro
     this.myName = 'Jugador';
     this.clientId = getSessionClientId();
+    this.deviceId = getDeviceId();
+    this.ownSeat = false; // invitado en mi propia sala (he abierto mi enlace)
+    this._force = false;
+    this._pingAt = 0;
     this._sid = null; // id de esta sesión de sala (cambia al recargar)
     this._peerSid = null;
     this._txSeq = 0;
@@ -210,7 +229,8 @@ export class NetManager {
     throw lastErr || new Error('No se pudo crear la sala.');
   }
 
-  async joinRoom(rawCode, myName) {
+  // force: ocupar el sitio aunque haya alguien; asHost: volver como anfitrión a mi sala.
+  async joinRoom(rawCode, myName, { force = false, asHost = false } = {}) {
     const code = sanitizeRoomCode(rawCode);
     if (!code || code.length < 4) {
       throw new Error('Introduce un código de sala válido.');
@@ -219,12 +239,22 @@ export class NetManager {
     this._manualClose = false;
     this._resetSession();
     this.myName = myName || 'Jugador 2';
-    this.mode = 'guest';
+    this.mode = asHost ? 'host' : 'guest';
     this.roomCode = code;
+    this._force = force;
     try {
-      await this._connect(false);
+      try {
+        await this._connect(false);
+      } catch (err) {
+        if (err.code !== 'self' || asHost) throw err;
+        this._resetSession();
+        this.mode = 'host'; // es mi propia sala: recupero mi sitio
+        await this._connect(false);
+      }
+      this._force = false;
       return code;
     } catch (err) {
+      this._force = false;
       this.destroy();
       throw err;
     }
@@ -258,6 +288,8 @@ export class NetManager {
       cid: this.clientId,
       sid: this._sid,
     });
+    if (this.deviceId) params.set('did', this.deviceId);
+    if (this._force) params.set('forzar', '1');
     if (isNew) params.set('nuevo', '1');
     return `${proto}//${loc?.host || 'localhost'}/ws?${params}`;
   }
@@ -301,6 +333,7 @@ export class NetManager {
         if (msg.t === 'ok') {
           this._attempt = 0;
           this._warnedOffline = false;
+          this.ownSeat = !!msg.own;
           writeSaved({ code: this.roomCode, mode: this.mode, name: this.myName });
           this._startPing();
           settle(resolve, this.roomCode);
@@ -341,9 +374,10 @@ export class NetManager {
 
   _fatal(err) {
     if (this.mode === 'local' && this._manualClose) return;
+    const { roomCode, mode } = this;
     this.destroy();
-    this.handlers.onError?.(err.message);
     this.handlers.onStatus?.('local', null);
+    this.handlers.onError?.(err.message, { code: err.code, roomCode, mode });
   }
 
   _lostConnection() {
@@ -409,14 +443,18 @@ export class NetManager {
   _startPing() {
     this._clearTimer('ping');
     this._lastSeen = Date.now();
+    this._pingAt = 0;
     const ws = this.ws;
     this._timers.ping = setInterval(() => {
       if (this.ws !== ws) return;
-      if (Date.now() - this._lastSeen > DEAD_MS) {
+      // Solo cuenta un ping sin respuesta: en segundo plano el navegador retrasa los temporizadores.
+      const unanswered = this._pingAt && this._lastSeen < this._pingAt;
+      if (unanswered && Date.now() - this._pingAt > DEAD_MS) {
         this._closeSocket(4000);
         this._lostConnection();
         return;
       }
+      if (!unanswered) this._pingAt = Date.now();
       this._raw({ t: 'ping' });
     }, PING_MS);
   }

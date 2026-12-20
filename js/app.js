@@ -1,4 +1,4 @@
-import { NetManager } from './net.js';
+import { NetManager, sanitizeRoomCode } from './net.js';
 import { sfx, toggleSound, isSoundEnabled } from './sound.js';
 import { pickBotAction } from './bot.js';
 import { escapeHtml, cleanText, redactStateForPlayer, sanitizeRemoteState } from './utils.js';
@@ -54,7 +54,8 @@ const state = {
   gameState: null,
   showRules: false, // panel de reglas: cada pantalla el suyo
   movesMade: 0,
-  joining: false, // entrando en una sala desde un enlace
+  joining: false, // entrando en una sala
+  roomError: null, // { title, text, button, retry }: por qué no estoy en la sala
   paused: null, // partida que el invitado ha dejado abierta al ir a la portada
   handoverTo: null, // jugador que debe coger el dispositivo en modo local
   prefillCode: new URLSearchParams(window.location.search).get('sala') || '',
@@ -79,23 +80,23 @@ function clearGame() {
   state.paused = null;
 }
 
-// La partida vive en el navegador del anfitrión: se guarda en su pestaña para que sobreviva a una recarga.
+// La partida vive en el navegador del anfitrión: se guarda ahí para que sobreviva a una recarga o a cerrar la pestaña.
 const GAME_KEY = 'jcp_game';
 
 function saveHostGame() {
-  if (net.mode !== 'host' || !inSession()) return;
+  if (net.mode !== 'host' || !inSession() || state.joining) return; // al entrar aún no se ha recuperado
   try {
     if (state.currentGameId && state.gameState) {
-      sessionStorage.setItem(GAME_KEY, JSON.stringify({ code: net.roomCode, gameId: state.currentGameId, gameState: state.gameState, names: state.names }));
+      localStorage.setItem(GAME_KEY, JSON.stringify({ code: net.roomCode, gameId: state.currentGameId, gameState: state.gameState, names: state.names }));
     } else {
-      sessionStorage.removeItem(GAME_KEY);
+      localStorage.removeItem(GAME_KEY);
     }
   } catch {}
 }
 
 function restoreHostGame(code) {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(GAME_KEY) || 'null');
+    const saved = JSON.parse(localStorage.getItem(GAME_KEY) || 'null');
     if (saved?.code !== code || !Object.hasOwn(GAMES, saved.gameId) || !saved.gameState) return false;
     state.currentGameId = saved.gameId;
     state.gameState = saved.gameState;
@@ -189,8 +190,17 @@ const net = new NetManager({
     showToast('Tu pareja se ha desconectado. Esperando reconexión...');
     renderCurrent();
   },
-  onError(msg) {
-    showToast(msg);
+  onError(msg, lost) {
+    if (!lost) {
+      showToast(msg);
+      return;
+    }
+    // He perdido mi sitio en la sala: se explica en pantalla, con un botón para volver.
+    clearGame();
+    closeRoom();
+    state.tab = 'room';
+    state.roomError = explainRoomError({ code: lost.code, message: msg }, lost.roomCode, lost.mode === 'host');
+    renderCurrent();
   },
   onMessage(msg) {
     if (!msg || typeof msg !== 'object' || !msg.type) return;
@@ -374,7 +384,7 @@ function updateChrome() {
         : 'Local';
   pillModeText.textContent = modeLabel;
   pillRoom.classList.toggle('hidden', !state.roomCode);
-  if (state.roomCode) pillRoomText.textContent = state.roomCode;
+  if (state.roomCode) pillRoomText.textContent = `Sala ${state.roomCode}`;
 
   if (storeTopTitle && storeTopSub) {
     if (state.currentGameId) {
@@ -512,6 +522,11 @@ const roomSeat = (name, label) => `
     <small>${label}</small>
   </div>`;
 
+const partnerName = () => {
+  const name = state.names[1 - net.myPlayerIndex] || '';
+  return name.startsWith(DEFAULT_NAME) ? 'Tu pareja' : name;
+};
+
 function renderRoom() {
   const both = state.roomStatus === 'online';
   const host = net.mode !== 'guest';
@@ -520,6 +535,13 @@ function renderRoom() {
   let body;
   if (state.joining) {
     body = '<h2>Entrando en la sala...</h2>';
+  } else if (state.roomError) {
+    const e = state.roomError;
+    body = `
+      <h2>${escapeHtml(e.title)}</h2>
+      <p>${escapeHtml(e.text)}</p>
+      ${e.retry ? `<button type="button" class="primary-btn" id="btn-retry-room">${escapeHtml(e.button)}</button>` : ''}
+      <button type="button" class="room-exit" id="btn-room-home">Ir al inicio</button>`;
   } else if (!state.roomCode) {
     body = `
       <h2>Jugar online</h2>
@@ -529,25 +551,29 @@ function renderRoom() {
       <div class="room-join">
         <small>¿Te han dado un código?</small>
         <div>
-          <input id="input-code" class="input" type="text" maxlength="6" placeholder="ABCDE" aria-label="Código de sala" value="${escapeHtml(state.prefillCode)}" />
+          <input id="input-code" class="input" type="text" maxlength="6" placeholder="ABCDE" aria-label="Código de sala" autocomplete="off" autocapitalize="characters" />
           <button type="button" class="secondary-btn" id="btn-join-room">Entrar</button>
         </div>
       </div>`;
   } else {
     body = `
       <h2>${both ? '¡Ya estáis los dos!' : 'Estás en la sala'}</h2>
+      <button type="button" class="room-code" id="btn-code" title="Copiar el enlace de la sala">
+        <small>Código de la sala</small>
+        <b>${escapeHtml(state.roomCode)}</b>
+      </button>
       <div class="room-seats">
-        ${roomSeat(state.myName, 'Tú')}
-        ${roomSeat(both ? state.names[1 - net.myPlayerIndex] : '', both ? 'Dentro' : 'Esperando...')}
+        ${roomSeat(state.myName === DEFAULT_NAME ? 'Tú' : state.myName, state.myName === DEFAULT_NAME ? 'Dentro' : 'Tú')}
+        ${roomSeat(both ? partnerName() : '', both ? 'Dentro' : 'Esperando...')}
       </div>
       ${both ? `
         ${host ? '<button type="button" class="primary-btn" id="btn-pick-game">Elegir juego</button>'
-          : `<p>${escapeHtml(state.names[0])} está eligiendo el juego. Se abrirá solo.</p>`}
+          : `<p>${net.ownSeat ? 'Has abierto tu propio enlace. Cuando entre tu pareja, ocupará este sitio.' : `${escapeHtml(partnerName())} está eligiendo el juego. Se abrirá solo.`}</p>`}
       ` : host ? `
+        <p>Manda el enlace. Tu pareja lo pulsa y entra sola.</p>
         <a class="whatsapp-btn" id="btn-whatsapp" href="${escapeHtml(whatsappUrl())}" target="_blank" rel="noopener">Enviar sala por WhatsApp</a>
         <button type="button" class="secondary-btn" id="btn-copy">Copiar enlace</button>
-        <small>Código de la sala: <b>${escapeHtml(state.roomCode)}</b></small>
-      ` : '<p>Cuando el anfitrión vuelva, seguís jugando.</p>'}
+      ` : '<p>Tu pareja no tiene la sala abierta ahora mismo. En cuanto vuelva, os conectáis solos.</p>'}
       ${state.myName === DEFAULT_NAME ? nameInput : ''}
       <button type="button" class="room-exit" id="btn-back-local">Salir de la sala</button>`;
   }
@@ -566,11 +592,18 @@ function renderRoom() {
     renderCurrent();
   });
   appEl.querySelector('#btn-copy')?.addEventListener('click', copyInviteLink);
+  appEl.querySelector('#btn-code')?.addEventListener('click', copyInviteLink);
+  appEl.querySelector('#btn-retry-room')?.addEventListener('click', () => state.roomError.retry());
+  appEl.querySelector('#btn-room-home')?.addEventListener('click', () => {
+    cleanLink();
+    navigateTab('home');
+  });
   appEl.querySelector('#btn-pick-game')?.addEventListener('click', () => navigateTab('home'));
   appEl.querySelector('#btn-create-room')?.addEventListener('click', openRoom);
   appEl.querySelector('#btn-join-room')?.addEventListener('click', () => joinWithCode(appEl.querySelector('#input-code')?.value));
   appEl.querySelector('#btn-back-local')?.addEventListener('click', () => {
     closeRoom();
+    cleanLink();
     state.tab = 'home';
     renderCurrent();
   });
@@ -712,6 +745,7 @@ function navigateTab(targetTab) {
     : state.paused;
   clearGame();
   state.paused = paused;
+  state.roomError = null;
   state.tab = targetTab;
   renderCurrent();
 }
@@ -748,15 +782,75 @@ function openRoom() {
   }, 'Sala creada');
 }
 
-function joinWithCode(raw) {
-  if (!String(raw || '').trim()) return;
-  return withRoom(async () => {
-    await net.joinRoom(raw, state.myName);
+function explainRoomError(err, code, asHost = false) {
+  const retry = (opts) => () => joinWithCode(code, { asHost, ...opts });
+  switch (err.code) {
+    case 'full':
+      return {
+        title: 'Ese sitio está ocupado',
+        text: 'Ya hay dos personas en la sala. Si eres tú desde otro móvil u otra pestaña, entra aquí y la otra se cierra.',
+        button: 'Soy yo, entrar aquí',
+        retry: retry({ force: true }),
+      };
+    case 'replaced':
+      return {
+        title: 'Tienes la sala abierta en otro sitio',
+        text: 'La has abierto en otra pestaña o en otro móvil.',
+        button: 'Seguir aquí',
+        retry: retry({ force: true }),
+      };
+    case 'ceded':
+      return { title: 'Tu pareja ya ha entrado', text: 'Vuelve a la pestaña donde creaste la sala para jugar.' };
+    case 'notfound':
+    case 'gone':
+    case 'hostgone':
+      return {
+        title: 'Esta sala ya no está abierta',
+        text: 'Pide a tu pareja que cree una sala y te mande el enlace nuevo.',
+        button: 'Probar otra vez',
+        retry: retry(),
+      };
+    default:
+      return { title: 'No hemos podido entrar', text: err.message, button: 'Probar otra vez', retry: retry() };
+  }
+}
+
+const cleanLink = () => history.replaceState(null, '', window.location.pathname);
+
+async function joinWithCode(raw, opts = {}) {
+  const code = sanitizeRoomCode(raw);
+  if (!code || roomBusy) return;
+  roomBusy = true;
+  clearGame();
+  state.tab = 'room';
+  state.roomError = null;
+  state.joining = true;
+  searchModal.classList.add('hidden');
+  quickCodeInput.value = '';
+  renderCurrent();
+  try {
+    for (let i = 0; ; i++) {
+      try {
+        await net.joinRoom(code, state.myName, opts);
+        break;
+      } catch (err) {
+        if (err.code || i >= 2) throw err; // si es un corte de red, se reintenta solo
+        await new Promise((ok) => setTimeout(ok, 1200));
+      }
+    }
+    state.playMode = 'online';
     state.prefillCode = '';
-    state.tab = 'room';
-    searchModal.classList.add('hidden');
-    quickCodeInput.value = '';
-  }, 'Conectados');
+    cleanLink();
+    if (net.mode === 'host' && !state.currentGameId && restoreHostGame(code)) sendGuestSync();
+    sfx.gem();
+  } catch (err) {
+    closeRoom();
+    state.roomError = explainRoomError(err, code, opts.asHost);
+  } finally {
+    roomBusy = false;
+    state.joining = false;
+    renderCurrent();
+  }
 }
 
 function setDrawerOpen(open) {
@@ -775,7 +869,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') setDrawerOpen(false);
 });
 
-pillRoom?.addEventListener('click', () => navigateTab('room'));
+// En plena partida copia el enlace: ir a la sala cerraría el juego a los dos.
+pillRoom?.addEventListener('click', () => (state.currentGameId ? copyInviteLink() : navigateTab('room')));
 pillMode?.addEventListener('click', () => {
   if (inSession()) {
     navigateTab('room');
@@ -838,13 +933,9 @@ renderCurrent();
 // Si esta pestaña tenía una sala abierta (recarga, vuelta desde otra app), se recupera su sitio.
 // Si abre el enlace de una sala, entra directamente, sin escribir nada.
 const savedRoom = net.savedRoom();
-const linkCode = state.prefillCode.trim().toUpperCase();
+const linkCode = sanitizeRoomCode(state.prefillCode);
 if (linkCode && savedRoom?.code !== linkCode) {
-  state.joining = true;
-  renderCurrent();
-  joinWithCode(linkCode).then(() => {
-    if (net.roomCode) history.replaceState(null, '', window.location.pathname);
-  });
+  joinWithCode(linkCode);
 } else if (savedRoom) {
   state.playMode = 'online';
   state.names = [state.myName, 'Pareja'];

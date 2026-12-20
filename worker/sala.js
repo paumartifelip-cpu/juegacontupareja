@@ -20,9 +20,9 @@ export const LIMITS = {
   burst: 40, // mensajes seguidos permitidos
   refillPerSec: 10, // ritmo sostenido permitido
   maxStrikes: 200, // mensajes rechazados por exceso antes de cerrar
-  guestGraceMs: 2 * 60 * 1000, // el sitio del invitado se le guarda 2 min
-  hostAwayMs: 15 * 60 * 1000, // si el anfitrión no vuelve en 15 min se cierra
-  emptyRoomMs: 10 * 60 * 1000, // sala vacía: se borra a los 10 min
+  staleMs: 75 * 1000, // sin pings durante este tiempo, la conexión se da por muerta
+  hostAwayMs: 24 * 60 * 60 * 1000, // el enlace de WhatsApp se puede abrir horas después
+  emptyRoomMs: 24 * 60 * 60 * 1000, // sala vacía: se borra al día siguiente
 };
 
 export const CLOSE_CODES = {
@@ -33,6 +33,7 @@ export const CLOSE_CODES = {
   full: 4009,
   taken: 4010,
   self: 4011,
+  ceded: 4012,
   invalid: 4400,
   gone: 4410,
   hostgone: 4411,
@@ -50,10 +51,16 @@ export function parseConnect(rawUrl) {
   const role = u.searchParams.get('rol');
   const cid = u.searchParams.get('cid') || '';
   const sid = u.searchParams.get('sid') || '';
+  const did = u.searchParams.get('did') || ''; // navegador: igual en todas sus pestañas
   if (!CODE_RE.test(code) || (role !== 'host' && role !== 'guest') || !ID_RE.test(cid) || !ID_RE.test(sid)) {
     return { error: 'invalid' };
   }
-  return { code, role, cid, sid, isNew: u.searchParams.get('nuevo') === '1' };
+  return {
+    code, role, cid, sid,
+    did: ID_RE.test(did) ? did : '',
+    isNew: u.searchParams.get('nuevo') === '1',
+    force: u.searchParams.get('forzar') === '1',
+  };
 }
 
 // Solo se aceptan conexiones abiertas desde la propia web (mismo dominio).
@@ -91,6 +98,14 @@ export class SalaLogic {
     return this.ctx.getWebSockets(tag).filter((w) => w.readyState === OPEN);
   }
 
+  // Conectado de verdad: un móvil que pierde la red puede dejar el socket abierto sin nadie detrás.
+  _alive(role) {
+    return this._open(role).some((w) => {
+      const pong = this.ctx.getWebSocketAutoResponseTimestamp?.(w)?.getTime() || 0;
+      return Date.now() - Math.max(pong, this._att(w).at || 0) < LIMITS.staleMs;
+    });
+  }
+
   _att(ws) {
     try { return ws.deserializeAttachment() || {}; } catch { return {}; }
   }
@@ -110,42 +125,50 @@ export class SalaLogic {
     if (!p || p.error) return this._reject(ws, 'invalid');
     const now = Date.now();
     let meta = await this.ctx.storage.get('meta');
+    let bye = 'replaced';
 
     if (p.role === 'host') {
       if (!meta) {
         if (!p.isNew) return this._reject(ws, 'gone');
         meta = { hostId: p.cid, guestId: null, createdAt: now, hostLeftAt: 0, guestLeftAt: 0 };
-      } else if (meta.hostId !== p.cid) {
+      } else if (meta.hostId !== p.cid && (p.isNew || !p.did || p.did !== meta.hostDid)) {
         return this._reject(ws, p.isNew ? 'taken' : 'forbidden');
       }
+      if (meta.guestId === p.cid) meta.guestId = null;
+      meta.hostId = p.cid;
+      meta.hostDid = p.did;
       meta.hostLeftAt = 0;
     } else {
       if (!meta) return this._reject(ws, 'notfound');
-      if (meta.hostId === p.cid) return this._reject(ws, 'self');
-      if (meta.guestId && meta.guestId !== p.cid) {
-        const guestOnline = this._open('guest').length > 0;
-        if (guestOnline || now - (meta.guestLeftAt || 0) < LIMITS.guestGraceMs) {
-          return this._reject(ws, 'full');
-        }
+      const ownRoom = !!p.did && p.did === meta.hostDid;
+      // El dueño abre su propio enlace y su pestaña ya no está: recupera su sitio de anfitrión.
+      if (meta.hostId === p.cid || (ownRoom && !this._alive('host'))) return this._reject(ws, 'self');
+      if (meta.guestId && meta.guestId !== p.cid && !p.force && this._alive('guest')) {
+        const samePerson = !!p.did && p.did === meta.guestDid;
+        // Si el sitio lo ocupa el propio anfitrión con su enlace, se lo cede a la pareja.
+        const heldByHost = !!meta.guestDid && meta.guestDid === meta.hostDid && !ownRoom;
+        if (!samePerson && !heldByHost) return this._reject(ws, 'full');
+        if (heldByHost) bye = 'ceded';
       }
       meta.guestId = p.cid;
+      meta.guestDid = p.did;
       meta.guestLeftAt = 0;
     }
 
     // Misma persona que vuelve (otra pestaña o conexión antigua): se cierra la vieja.
     for (const old of this._open(p.role)) {
-      this._send(old, { t: 'err', code: 'replaced' });
-      try { old.close(CLOSE_CODES.replaced, 'replaced'); } catch {}
+      this._send(old, { t: 'err', code: bye });
+      try { old.close(CLOSE_CODES[bye], bye); } catch {}
       this.buckets.delete(old);
     }
 
     await this.ctx.storage.put('meta', meta);
     this.ctx.acceptWebSocket(ws, [p.role]);
-    ws.serializeAttachment({ role: p.role, cid: p.cid, sid: p.sid });
+    ws.serializeAttachment({ role: p.role, cid: p.cid, sid: p.sid, at: now });
 
     const other = this._open(p.role === 'host' ? 'guest' : 'host')[0];
     const peerSid = other ? this._att(other).sid || null : null;
-    this._send(ws, { t: 'ok', role: p.role, code: p.code, peer: !!other, peerSid });
+    this._send(ws, { t: 'ok', role: p.role, code: p.code, peer: !!other, peerSid, own: p.role === 'guest' && !!p.did && p.did === meta.hostDid });
     if (other) this._send(other, { t: 'peer', on: true, sid: p.sid });
   }
 
