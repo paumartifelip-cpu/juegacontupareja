@@ -682,12 +682,19 @@ function paint() {
           <div class="howto-hero">
             <img src="${h.image}" alt="Cómo jugar a ${escapeHtml(g.name)}" />
             <div>
-              <small>Guía oficial</small>
+              <small>Qué hay que conseguir</small>
               <h3>${escapeHtml(g.name)}</h3>
               <p>${escapeHtml(h.goal)}</p>
             </div>
           </div>
 
+          ${h.turn ? `
+            <div class="howto-turn">
+              <h4>${escapeHtml(h.turn.title)}</h4>
+              <ul>${h.turn.items.map(it => `<li>${escapeHtml(it)}</li>`).join('')}</ul>
+            </div>` : ''}
+
+          <h4 class="howto-sub">Lo que tienes que saber</h4>
           <div class="howto-steps">
             ${h.steps.map(st => `
               <div class="howto-step-card">
@@ -699,6 +706,8 @@ function paint() {
               </div>
             `).join('')}
           </div>
+
+          ${h.win ? `<div class="howto-win"><h4>Cómo se gana</h4><p>${escapeHtml(h.win)}</p></div>` : ''}
 
           <div class="howto-cta">
             <button type="button" class="howto-play-btn" id="btn-go-play">Empezar a jugar</button>

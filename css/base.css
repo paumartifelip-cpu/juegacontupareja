@@ -315,6 +315,25 @@ button {
   line-height: 1.6;
 }
 
+.howto-turn, .howto-win {
+  border-radius: 22px;
+  padding: 22px 26px;
+  background: color-mix(in srgb, var(--gcolor, #333) 10%, #ffffff);
+  border: 2px solid color-mix(in srgb, var(--gcolor, #333) 35%, transparent);
+}
+.howto-turn h4, .howto-win h4, .howto-sub {
+  margin: 0 0 10px;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.howto-sub { margin: 6px 0 -6px; }
+.howto-turn ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+.howto-turn li, .howto-win p { margin: 0; font-size: 1rem; line-height: 1.6; color: var(--ink); }
+.howto-turn li::marker { color: var(--gcolor, var(--ink)); }
+.howto-win { background: var(--gcolor, #333); border-color: transparent; }
+.howto-win h4, .howto-win p { color: var(--gtext, #ffffff); }
+
 .howto-cta {
   display: flex;
   justify-content: flex-start;
@@ -680,6 +699,7 @@ body.appstore-body {
   font-weight: 600;
   color: #4b5263;
   text-align: left;
+  text-decoration: none;
   transition: background 0.14s ease, color 0.14s ease;
 }
 
