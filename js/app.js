@@ -1,14 +1,14 @@
-import { NetManager } from './net.js?v=19';
-import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=19';
-import { pickBotAction } from './bot.js?v=19';
-import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=19';
-import * as citaSorpresa from './games/citaSorpresa.js?v=19';
-import * as ito from './games/ito.js?v=19';
-import * as nuestroPiso from './games/nuestroPiso.js?v=19';
-import * as ladronesManta from './games/ladronesManta.js?v=19';
-import * as pulpos from './games/pulpos.js?v=19';
-import * as guerraRebajas from './games/guerraRebajas.js?v=19';
-import * as oroAndes from './games/oroAndes.js?v=20';
+import { NetManager } from './net.js?v=21';
+import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=21';
+import { pickBotAction } from './bot.js?v=21';
+import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=21';
+import * as citaSorpresa from './games/citaSorpresa.js?v=21';
+import * as ito from './games/ito.js?v=21';
+import * as nuestroPiso from './games/nuestroPiso.js?v=21';
+import * as ladronesManta from './games/ladronesManta.js?v=21';
+import * as pulpos from './games/pulpos.js?v=21';
+import * as guerraRebajas from './games/guerraRebajas.js?v=21';
+import * as oroAndes from './games/oroAndes.js?v=21';
 
 const GAMES = {
   oroAndes: {
@@ -114,6 +114,10 @@ const GAMES = {
 const appEl = document.getElementById('app');
 const btnHome = document.getElementById('btn-home');
 const btnOpenRoom = document.getElementById('btn-open-room');
+const btnToggleDrawer = document.getElementById('btn-toggle-drawer');
+const btnCloseDrawer = document.getElementById('btn-close-drawer');
+const navDrawer = document.getElementById('nav-drawer');
+const drawerBackdrop = document.getElementById('drawer-backdrop');
 const btnSoundTop = document.getElementById('btn-sound-top');
 const soundSvgOn = document.getElementById('sound-svg-on');
 const soundSvgOff = document.getElementById('sound-svg-off');
@@ -478,8 +482,11 @@ function updateChrome() {
   soundSvgOn?.classList.toggle('hidden', !soundOn);
   soundSvgOff?.classList.toggle('hidden', soundOn);
 
-  document.querySelectorAll('.store-tab[data-nav]').forEach(btn => {
+  document.querySelectorAll('.drawer-link[data-nav]').forEach(btn => {
     btn.classList.toggle('active', !state.currentGameId && btn.dataset.nav === state.tab);
+  });
+  document.querySelectorAll('.drawer-link[data-start-nav]').forEach(btn => {
+    btn.classList.toggle('active', state.currentGameId === btn.dataset.startNav);
   });
   chatDock.classList.toggle('hidden', state.roomStatus !== 'online');
 }
@@ -779,8 +786,22 @@ async function joinWithCode(raw) {
   }
 }
 
-btnHome.addEventListener('click', goHome);
-btnOpenRoom.addEventListener('click', () => navigateTab('room'));
+function setDrawerOpen(open) {
+  navDrawer?.classList.toggle('open', open);
+  navDrawer?.setAttribute('aria-hidden', open ? 'false' : 'true');
+  drawerBackdrop?.classList.toggle('hidden', !open);
+  btnToggleDrawer?.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+btnHome.addEventListener('click', () => { setDrawerOpen(false); goHome(); });
+btnOpenRoom.addEventListener('click', () => { setDrawerOpen(false); navigateTab('room'); });
+btnToggleDrawer?.addEventListener('click', () => setDrawerOpen(!navDrawer?.classList.contains('open')));
+btnCloseDrawer?.addEventListener('click', () => setDrawerOpen(false));
+drawerBackdrop?.addEventListener('click', () => setDrawerOpen(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') setDrawerOpen(false);
+});
+
 pillRoom?.addEventListener('click', copyInviteLink);
 pillMode?.addEventListener('click', () => {
   if (net.isOnline()) {
@@ -794,8 +815,12 @@ pillMode?.addEventListener('click', () => {
   scheduleBotIfNeeded();
 });
 
-document.querySelectorAll('.store-tab[data-nav]').forEach(btn => {
-  btn.addEventListener('click', () => navigateTab(btn.dataset.nav));
+document.querySelectorAll('.drawer-link[data-nav]').forEach(btn => {
+  btn.addEventListener('click', () => { setDrawerOpen(false); navigateTab(btn.dataset.nav); });
+});
+
+document.querySelectorAll('.drawer-link[data-start-nav]').forEach(btn => {
+  btn.addEventListener('click', () => { setDrawerOpen(false); startGame(btn.dataset.startNav); });
 });
 
 btnSoundTop?.addEventListener('click', () => {
@@ -805,6 +830,7 @@ btnSoundTop?.addEventListener('click', () => {
 });
 
 btnTabSearch?.addEventListener('click', () => {
+  setDrawerOpen(false);
   searchModal?.classList.remove('hidden');
   setTimeout(() => quickCodeInput?.focus(), 60);
 });

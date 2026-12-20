@@ -1360,7 +1360,126 @@ body.appstore-body {
   min-height: 100vh;
   max-width: 1220px;
   margin: 0 auto;
-  padding: 20px 32px 116px;
+  padding: 20px 32px 68px;
+}
+
+.store-left-cluster {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.store-menu-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: #f5f6f8;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background 0.14s ease;
+}
+.store-menu-btn:hover { background: #eaedf2; }
+
+.store-title-word {
+  font-size: clamp(1.75rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: var(--ink);
+}
+
+.store-date {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Collapsible slide-in sidebar drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(27, 31, 42, 0.28);
+  backdrop-filter: blur(2px);
+}
+
+.nav-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 85;
+  width: 280px;
+  max-width: 82vw;
+  background: #ffffff;
+  border-right: 1px solid var(--border);
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transform: translateX(-105%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow-y: auto;
+}
+.nav-drawer.open {
+  transform: translateX(0);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 4px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.drawer-head strong {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drawer-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #4b5263;
+  text-align: left;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.drawer-link:hover {
+  background: #f3f5f8;
+  color: var(--ink);
+}
+.drawer-link.active {
+  background: #f0f2f6;
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.drawer-sep {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #98a0b0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 14px 12px 6px;
 }
 
 .store-topbar {
@@ -1385,30 +1504,6 @@ body.appstore-body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-.store-title-word {
-  font-size: clamp(2.1rem, 4.2vw, 2.7rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.02;
-  background: linear-gradient(90deg, #ffd15c 0%, #f09e38 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.store-doodles {
-  width: 82px;
-  height: 30px;
-  flex-shrink: 0;
-}
-
-.store-date {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #f08989;
-  padding-left: 2px;
 }
 
 .store-top-actions {
@@ -1812,9 +1907,9 @@ body.appstore-body {
   color: var(--ink);
 }
 
-/* Lift chat dock above the frosted tab bar */
-.chat-dock { bottom: 78px !important; }
-.chat-messages { bottom: 132px !important; }
+/* Chat dock sits neatly at bottom without bottom tab bar */
+.chat-dock { bottom: 18px !important; }
+.chat-messages { bottom: 74px !important; }
 
 @media (max-width: 960px) {
   .store-shell { padding: 14px 18px 110px; }
