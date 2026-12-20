@@ -1353,7 +1353,126 @@ button { cursor: pointer; }
 
 /* ========= New Playful App Store Layout (v19) ========= */
 body.appstore-body {
-  background: #f6f7fa;
+  background: #faf7f2;
+}
+
+.own-home-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.own-home-head h1 {
+  margin: 0;
+  font-size: clamp(1.9rem, 3.6vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  line-height: 1.08;
+}
+.own-home-head p {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.own-mode-pills {
+  display: inline-flex;
+  gap: 4px;
+  background: #efeae1;
+  padding: 4px;
+  border-radius: 999px;
+}
+.own-mp {
+  border: none;
+  background: transparent;
+  color: #6b665d;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.own-mp.active {
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.own-row-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.flat-hero-card.is-wide {
+  min-height: 196px;
+  padding: 22px;
+}
+.flat-hero-card.is-wide .fhc-img {
+  width: 118px;
+  height: 118px;
+}
+
+.fhc-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 66%;
+}
+.fhc-kind {
+  align-self: flex-start;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.flat-hero-card.dark-text .fhc-kind {
+  background: rgba(27, 31, 42, 0.1);
+}
+.fhc-meta {
+  font-size: 0.8rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.own-online-strip {
+  background: #ffffff;
+  border: 1px solid rgba(27, 31, 42, 0.08);
+  border-radius: 24px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.own-strip-left strong {
+  display: block;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.own-strip-left span {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.own-strip-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .own-row-top { grid-template-columns: 1fr; }
 }
 
 /* Flat bold color cards with subtle circular arc matching Pau's favorite layout */

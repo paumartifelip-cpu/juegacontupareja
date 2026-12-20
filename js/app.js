@@ -18,12 +18,12 @@ const GAMES = {
     guide: 'assets/guide-andes.jpg',
     name: 'Oro de los Andes',
     short: 'Oro de los Andes',
-    meta: 'Duelo · Mercado peruano y Llamas',
-    color: '#ef9337',
-    grad: 'linear-gradient(155deg, #ffd059 0%, #ef8e38 100%)',
-    btnBg: '#ef9337',
+    kind: 'Duelo',
+    meta: 'Mercado peruano y Llamas',
+    color: '#d9702c',
+    grad: 'linear-gradient(155deg, #ee964b 0%, #d9702c 100%)',
+    btnBg: '#d9702c',
     darkText: false,
-    tilt: '-1.5deg',
   },
   citaSorpresa: {
     id: 'citaSorpresa',
@@ -32,12 +32,12 @@ const GAMES = {
     guide: 'assets/guide-cita.jpg',
     name: 'Cita Sorpresa',
     short: 'Cita Sorpresa',
-    meta: 'Cooperativo · 7 rondas en silencio',
-    color: '#4f94f0',
-    grad: 'linear-gradient(155deg, #91c9ff 0%, #4b8ff0 100%)',
-    btnBg: '#4f94f0',
+    kind: 'Cooperativo',
+    meta: '7 rondas en silencio',
+    color: '#22997a',
+    grad: 'linear-gradient(155deg, #35b493 0%, #22997a 100%)',
+    btnBg: '#22997a',
     darkText: false,
-    tilt: '1deg',
   },
   guerraRebajas: {
     id: 'guerraRebajas',
@@ -46,12 +46,12 @@ const GAMES = {
     guide: 'assets/guide-rebajas.jpg',
     name: 'Guerra de Rebajas',
     short: 'Guerra de Rebajas',
-    meta: 'Duelo · Conectar y rodear tiendas',
-    color: '#ec6496',
-    grad: 'linear-gradient(155deg, #ffa8c5 0%, #ea5d92 100%)',
-    btnBg: '#ec6496',
+    kind: 'Duelo',
+    meta: 'Conectar y rodear tiendas',
+    color: '#d94f78',
+    grad: 'linear-gradient(155deg, #ea6c91 0%, #d94f78 100%)',
+    btnBg: '#d94f78',
     darkText: false,
-    tilt: '-1deg',
   },
   pulpos: {
     id: 'pulpos',
@@ -60,12 +60,12 @@ const GAMES = {
     guide: 'assets/guide-pulpos.jpg',
     name: 'Pulpos',
     short: 'Pulpos',
-    meta: 'Estrategia · 10x10 y 40 piezas ocultas',
-    color: '#34b59a',
-    grad: 'linear-gradient(155deg, #86e3cc 0%, #2eb094 100%)',
-    btnBg: '#34b59a',
+    kind: 'Estrategia',
+    meta: '10x10 y 40 piezas ocultas',
+    color: '#2b7ec9',
+    grad: 'linear-gradient(155deg, #4b9ae0 0%, #2b7ec9 100%)',
+    btnBg: '#2b7ec9',
     darkText: false,
-    tilt: '1.2deg',
   },
   ito: {
     id: 'ito',
@@ -74,12 +74,12 @@ const GAMES = {
     guide: 'assets/guide-mentes.jpg',
     name: 'Mentes en Sintonía',
     short: 'Mentes en Sintonía',
-    meta: 'Cooperativo · Escalas del 1 al 100',
-    color: '#8f69eb',
-    grad: 'linear-gradient(155deg, #c9b5ff 0%, #835ce8 100%)',
-    btnBg: '#8f69eb',
+    kind: 'Cooperativo',
+    meta: 'Escalas del 1 al 100',
+    color: '#6d4fc4',
+    grad: 'linear-gradient(155deg, #8b70d8 0%, #6d4fc4 100%)',
+    btnBg: '#6d4fc4',
     darkText: false,
-    tilt: '-0.8deg',
   },
   nuestroPiso: {
     id: 'nuestroPiso',
@@ -88,12 +88,12 @@ const GAMES = {
     guide: 'assets/guide-piso.jpg',
     name: 'Nuestro Piso',
     short: 'Nuestro Piso',
-    meta: 'Duelo · Tablero 9x9 y 53 días',
-    color: '#46b5df',
-    grad: 'linear-gradient(155deg, #98e0f7 0%, #44b1dc 100%)',
-    btnBg: '#46b5df',
+    kind: 'Duelo',
+    meta: 'Tablero 9x9 y 53 días',
+    color: '#e85d4a',
+    grad: 'linear-gradient(155deg, #f27c6c 0%, #e85d4a 100%)',
+    btnBg: '#e85d4a',
     darkText: false,
-    tilt: '1deg',
   },
   ladronesManta: {
     id: 'ladronesManta',
@@ -102,12 +102,12 @@ const GAMES = {
     guide: 'assets/guide-manta.jpg',
     name: 'Ladrones de Manta',
     short: 'Ladrones de Manta',
-    meta: 'Duelo · 20 pts, 10 coronas o 10 en 1 color',
-    color: '#e5b226',
-    grad: 'linear-gradient(155deg, #ffe77a 0%, #e5ae21 100%)',
-    btnBg: '#e5b226',
+    kind: 'Duelo',
+    meta: '20 pts, 10 coronas o 10',
+    color: '#f0b429',
+    grad: 'linear-gradient(155deg, #f7cb57 0%, #f0b429 100%)',
+    btnBg: '#f0b429',
     darkText: true,
-    tilt: '-1.2deg',
   },
 };
 
@@ -491,11 +491,15 @@ function updateChrome() {
   chatDock.classList.toggle('hidden', state.roomStatus !== 'online');
 }
 
-function renderStoreCard(g, canPick) {
+function renderStoreCard(g, canPick, wide = false) {
   return `
-    <button type="button" class="flat-hero-card ${g.darkText ? 'dark-text' : ''}" style="--c:${g.color};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
+    <button type="button" class="flat-hero-card ${wide ? 'is-wide' : ''} ${g.darkText ? 'dark-text' : ''}" style="--c:${g.color};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
       <img class="fhc-img" src="${g.icon}" alt="${escapeHtml(g.name)}" />
-      <strong class="fhc-title">${escapeHtml(g.short)}</strong>
+      <div class="fhc-body">
+        <span class="fhc-kind">${escapeHtml(g.kind || 'Juego')}</span>
+        <strong class="fhc-title">${escapeHtml(g.short)}</strong>
+        ${wide ? `<small class="fhc-meta">${escapeHtml(g.meta)}</small>` : ''}
+      </div>
     </button>
   `;
 }
@@ -503,9 +507,8 @@ function renderStoreCard(g, canPick) {
 function renderHome() {
   const canPick = !(net.mode === 'guest' && net.isOnline());
   const all = Object.values(GAMES);
-  const featuredRow = all.slice(0, 4);
-  const extraRow = all.slice(4);
-  const heroGame = GAMES.oroAndes;
+  const topThree = all.slice(0, 3);
+  const restFour = all.slice(3);
 
   appEl.innerHTML = `
     ${net.mode === 'guest' && net.isOnline() ? `
@@ -515,84 +518,37 @@ function renderHome() {
       </div>
     ` : ''}
 
-    <div class="flat-hero-greeting">
-      <span>Hola,</span>
-      <h1>${escapeHtml(state.myName)}</h1>
+    <div class="own-home-head">
+      <div>
+        <h1>¿A qué jugamos hoy?</h1>
+        <p>${escapeHtml(state.myName)} · 7 juegos oficiales para dos</p>
+      </div>
+      <div class="own-mode-pills">
+        <button type="button" class="own-mp ${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'active' : ''}" id="hms-bot">vs Máquina</button>
+        <button type="button" class="own-mp ${state.roomStatus !== 'online' && state.playMode === 'local' ? 'active' : ''}" id="hms-local">Local</button>
+        <button type="button" class="own-mp ${state.roomStatus === 'online' ? 'active' : ''}" id="hms-online">Online</button>
+      </div>
     </div>
 
-    <section class="flat-hero-grid" aria-label="Juegos destacados">
-      ${featuredRow.map(g => renderStoreCard(g, canPick)).join('')}
+    <section class="own-row-top" aria-label="Favoritos">
+      ${topThree.map(g => renderStoreCard(g, canPick, true)).join('')}
     </section>
 
-    <div class="flat-lower-grid">
-      <section>
-        <h2 class="col-title">Empieza por aquí</h2>
-        <div class="featured-card">
-          <div class="featured-thumb">
-            <img src="${heroGame.icon}" alt="${escapeHtml(heroGame.name)}" />
-          </div>
-          <div class="featured-body">
-            <h3>${escapeHtml(heroGame.name)}</h3>
-            <p>${escapeHtml(heroGame.meta)}</p>
-            <button type="button" class="terra-btn" data-start-game="${heroGame.id}" ${canPick ? '' : 'disabled'}>Jugar</button>
-          </div>
-        </div>
+    <h2 class="col-title" style="margin:6px 0 14px;">Más partidas rápidas</h2>
+    <section class="flat-hero-grid" aria-label="Más juegos">
+      ${restFour.map(g => renderStoreCard(g, canPick, false)).join('')}
+    </section>
 
-        <h2 class="col-title" style="margin-top:26px;">Más juegos</h2>
-        <div class="flat-hero-grid flat-hero-sub">
-          ${extraRow.map(g => renderStoreCard(g, canPick)).join('')}
-        </div>
-      </section>
-
-      <section>
-        <h2 class="col-title">Para ti, hoy</h2>
-        <div class="flat-row-card">
-          <button type="button" class="flat-row-item" id="row-create">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg></div>
-              <div>
-                <strong>${state.roomCode ? `Sala ${escapeHtml(state.roomCode)}` : 'Crear sala online'}</strong>
-                <small>${state.roomStatus === 'online' ? 'Ya estáis conectados' : 'Comparte un enlace'}</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-
-          <button type="button" class="flat-row-item" id="row-join">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></div>
-              <div>
-                <strong>Unirme con código</strong>
-                <small>Entra con el código</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-
-          <button type="button" class="flat-row-item" id="row-bot">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M12 6V3"/></svg></div>
-              <div>
-                <strong>Contra la máquina</strong>
-                <small>${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'Activo ahora' : 'Juega solo cuando quieras'}</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-
-          <button type="button" class="flat-row-item" id="row-local">
-            <div class="row-item-left">
-              <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/></svg></div>
-              <div>
-                <strong>En pareja (local)</strong>
-                <small>${state.roomStatus !== 'online' && state.playMode === 'local' ? 'Activo ahora' : 'En el mismo dispositivo'}</small>
-              </div>
-            </div>
-            <span class="row-chevron">›</span>
-          </button>
-        </div>
-      </section>
-    </div>
+    <section class="own-online-strip">
+      <div class="own-strip-left">
+        <strong>${state.roomCode ? `Sala activa: ${escapeHtml(state.roomCode)}` : 'Juega desde cualquier lugar'}</strong>
+        <span>${state.roomStatus === 'online' ? `Conectado con ${escapeHtml(state.names[1 - net.myPlayerIndex])}` : 'Crea una sala online en un clic y manda el enlace a tu pareja.'}</span>
+      </div>
+      <div class="own-strip-actions">
+        <button type="button" class="primary-btn" id="row-create">${state.roomCode ? 'Copiar enlace' : 'Crear sala'}</button>
+        <button type="button" class="secondary-btn" id="row-join">Tengo código</button>
+      </div>
+    </section>
   `;
 
   const switchOffline = (mode, msg) => {
@@ -604,8 +560,9 @@ function renderHome() {
     renderCurrent();
   };
 
-  appEl.querySelector('#row-bot')?.addEventListener('click', () => switchOffline('bot', 'Modo contra la máquina activado'));
-  appEl.querySelector('#row-local')?.addEventListener('click', () => switchOffline('local', 'Modo en pareja (local) activado'));
+  appEl.querySelector('#hms-bot')?.addEventListener('click', () => switchOffline('bot', 'Modo contra la máquina activado'));
+  appEl.querySelector('#hms-local')?.addEventListener('click', () => switchOffline('local', 'Modo en pareja (local) activado'));
+  appEl.querySelector('#hms-online')?.addEventListener('click', () => navigateTab('room'));
   appEl.querySelector('#row-join')?.addEventListener('click', () => {
     searchModal?.classList.remove('hidden');
     setTimeout(() => quickCodeInput?.focus(), 60);
