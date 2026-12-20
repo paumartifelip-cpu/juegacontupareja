@@ -1,43 +1,132 @@
-// Guerra de Rebajas — Duelo táctico de conexiones (reglas oficiales tipo Toy Battle, cero emojis)
+// Guerra de Rebajas — Duelo táctico de conexiones (reglas oficiales tipo Toy Battle con 3 mapas seleccionables, cero emojis)
+import { escapeHtml, uid } from '../utils.js?v=17';
 
-const MEDAL_GOAL = 6; // Oficial estilo Toy Battle (se consiguen rodeando tiendas; 4 tiendas x 2 = 8)
+export const MAPS = {
+  plantaBaja: {
+    id: 'plantaBaja',
+    name: 'Planta Baja',
+    medalGoal: 6,
+    nodes: [
+      { id: 'HQ1', label: 'Entrada Norte', x: 50, y: 11, hq: 1 },
+      { id: 'A3',  label: 'Pasillo O3',    x: 20, y: 31 },
+      { id: 'C3',  label: 'Plaza Norte',   x: 50, y: 31 },
+      { id: 'B3',  label: 'Pasillo E3',    x: 80, y: 31 },
+      { id: 'A2',  label: 'Galería O2',    x: 16, y: 50 },
+      { id: 'C2',  label: 'Fuente Central',x: 50, y: 50 },
+      { id: 'B2',  label: 'Galería E2',    x: 84, y: 50 },
+      { id: 'A1',  label: 'Pasillo O1',    x: 20, y: 69 },
+      { id: 'C1',  label: 'Plaza Sur',     x: 50, y: 69 },
+      { id: 'B1',  label: 'Pasillo E1',    x: 80, y: 69 },
+      { id: 'HQ0', label: 'Entrada Sur',   x: 50, y: 89, hq: 0 },
+    ],
+    edges: [
+      ['HQ1', 'A3'], ['HQ1', 'C3'], ['HQ1', 'B3'],
+      ['A3', 'C3'],  ['C3', 'B3'],
+      ['A3', 'A2'],  ['C3', 'C2'],  ['B3', 'B2'],
+      ['A2', 'C2'],  ['C2', 'B2'],
+      ['A2', 'A1'],  ['C2', 'C1'],  ['B2', 'B1'],
+      ['A1', 'C1'],  ['C1', 'B1'],
+      ['A1', 'HQ0'], ['C1', 'HQ0'], ['B1', 'HQ0'],
+    ],
+    regions: [
+      { id: 'zapas',  name: 'Zapatillas', medals: 2, nodes: ['A1', 'A2', 'C1', 'C2'], x: 33.5, y: 59.5 },
+      { id: 'ropa',   name: 'Ropa VIP',   medals: 2, nodes: ['C1', 'C2', 'B1', 'B2'], x: 66.5, y: 59.5 },
+      { id: 'helado', name: 'Heladería',  medals: 2, nodes: ['A2', 'A3', 'C2', 'C3'], x: 33.5, y: 40.5 },
+      { id: 'cine',   name: 'Cine',       medals: 2, nodes: ['C2', 'C3', 'B2', 'B3'], x: 66.5, y: 40.5 },
+    ],
+  },
 
-// 11 nodos en plano de centro comercial (coordenadas en porcentaje sobre el mapa 640x420)
-export const NODES = [
-  { id: 'HQ1', label: 'Entrada Norte', x: 50, y: 12, hq: 1 },
-  { id: 'A3',  label: 'Pasillo O3',    x: 20, y: 31 },
-  { id: 'C3',  label: 'Plaza Norte',   x: 50, y: 31 },
-  { id: 'B3',  label: 'Pasillo E3',    x: 80, y: 31 },
-  { id: 'A2',  label: 'Galería O2',    x: 16, y: 50 },
-  { id: 'C2',  label: 'Fuente Central',x: 50, y: 50 },
-  { id: 'B2',  label: 'Galería E2',    x: 84, y: 50 },
-  { id: 'A1',  label: 'Pasillo O1',    x: 20, y: 69 },
-  { id: 'C1',  label: 'Plaza Sur',     x: 50, y: 69 },
-  { id: 'B1',  label: 'Pasillo E1',    x: 80, y: 69 },
-  { id: 'HQ0', label: 'Entrada Sur',   x: 50, y: 88, hq: 0 },
-];
+  zonaGourmet: {
+    id: 'zonaGourmet',
+    name: 'Zona Gourmet',
+    medalGoal: 7,
+    nodes: [
+      { id: 'HQ1', label: 'Acceso Terraza', x: 50, y: 10, hq: 1 },
+      { id: 'L3',  label: 'Barra Norte O',  x: 24, y: 27 },
+      { id: 'M3',  label: 'Mirador Norte',  x: 50, y: 25 },
+      { id: 'R3',  label: 'Barra Norte E',  x: 76, y: 27 },
+      { id: 'L2',  label: 'Kiosco Oeste',   x: 14, y: 50 },
+      { id: 'ML',  label: 'Isla Oeste',     x: 37, y: 50 },
+      { id: 'MR',  label: 'Isla Este',      x: 63, y: 50 },
+      { id: 'R2',  label: 'Kiosco Este',    x: 86, y: 50 },
+      { id: 'L1',  label: 'Barra Sur O',    x: 24, y: 73 },
+      { id: 'M1',  label: 'Mirador Sur',    x: 50, y: 75 },
+      { id: 'R1',  label: 'Barra Sur E',    x: 76, y: 73 },
+      { id: 'HQ0', label: 'Acceso Parking', x: 50, y: 90, hq: 0 },
+    ],
+    edges: [
+      ['HQ1', 'L3'], ['HQ1', 'M3'], ['HQ1', 'R3'],
+      ['L3', 'M3'],  ['M3', 'R3'],
+      ['L3', 'L2'],  ['L3', 'ML'],  ['M3', 'ML'], ['M3', 'MR'], ['R3', 'MR'], ['R3', 'R2'],
+      ['L2', 'ML'],  ['ML', 'MR'],  ['MR', 'R2'],
+      ['L2', 'L1'],  ['ML', 'L1'],  ['ML', 'M1'], ['MR', 'M1'], ['MR', 'R1'], ['R2', 'R1'],
+      ['L1', 'M1'],  ['M1', 'R1'],
+      ['L1', 'HQ0'], ['M1', 'HQ0'], ['R1', 'HQ0'],
+    ],
+    regions: [
+      { id: 'sushi',   name: 'Sushi Bar',   medals: 2, nodes: ['L3', 'L2', 'ML'],       x: 24, y: 42 },
+      { id: 'dulces',  name: 'Dulces',      medals: 2, nodes: ['R3', 'R2', 'MR'],       x: 76, y: 42 },
+      { id: 'vip',     name: 'Terraza VIP', medals: 3, nodes: ['M3', 'ML', 'MR', 'M1'], x: 50, y: 50 },
+      { id: 'cafe',    name: 'Cafetería',   medals: 2, nodes: ['L2', 'L1', 'ML'],       x: 24, y: 58 },
+      { id: 'tapas',   name: 'Tapas',       medals: 2, nodes: ['R2', 'R1', 'MR'],       x: 76, y: 58 },
+    ],
+  },
 
-export const EDGES = [
-  ['HQ1', 'A3'], ['HQ1', 'C3'], ['HQ1', 'B3'],
-  ['A3', 'C3'],  ['C3', 'B3'],
-  ['A3', 'A2'],  ['C3', 'C2'],  ['B3', 'B2'],
-  ['A2', 'C2'],  ['C2', 'B2'],
-  ['A2', 'A1'],  ['C2', 'C1'],  ['B2', 'B1'],
-  ['A1', 'C1'],  ['C1', 'B1'],
-  ['A1', 'HQ0'], ['C1', 'HQ0'], ['B1', 'HQ0'],
-];
+  granGaleria: {
+    id: 'granGaleria',
+    name: 'Gran Galería',
+    medalGoal: 8,
+    nodes: [
+      { id: 'HQ1', label: 'Puerta Real',     x: 50, y: 10, hq: 1 },
+      { id: 'NW',  label: 'Ala Noroeste',    x: 22, y: 24 },
+      { id: 'NE',  label: 'Ala Noreste',     x: 78, y: 24 },
+      { id: 'UP',  label: 'Puente Norte',    x: 50, y: 33 },
+      { id: 'WL',  label: 'Pasarela Oeste',  x: 15, y: 50 },
+      { id: 'CL',  label: 'Rotonda Oeste',   x: 38, y: 50 },
+      { id: 'CR',  label: 'Rotonda Este',    x: 62, y: 50 },
+      { id: 'ER',  label: 'Pasarela Este',   x: 85, y: 50 },
+      { id: 'DN',  label: 'Puente Sur',      x: 50, y: 67 },
+      { id: 'SW',  label: 'Ala Suroeste',    x: 22, y: 76 },
+      { id: 'SE',  label: 'Ala Sureste',     x: 78, y: 76 },
+      { id: 'HQ0', label: 'Puerta Jardín',   x: 50, y: 90, hq: 0 },
+    ],
+    edges: [
+      ['HQ1', 'NW'], ['HQ1', 'UP'], ['HQ1', 'NE'],
+      ['NW', 'UP'],  ['UP', 'NE'],
+      ['NW', 'WL'],  ['NW', 'CL'],  ['UP', 'CL'], ['UP', 'CR'], ['NE', 'CR'], ['NE', 'ER'],
+      ['WL', 'CL'],  ['CL', 'CR'],  ['CR', 'ER'],
+      ['WL', 'SW'],  ['CL', 'SW'],  ['CL', 'DN'], ['CR', 'DN'], ['CR', 'SE'], ['ER', 'SE'],
+      ['SW', 'DN'],  ['DN', 'SE'],
+      ['SW', 'HQ0'], ['DN', 'HQ0'], ['SE', 'HQ0'],
+    ],
+    regions: [
+      { id: 'perfume', name: 'Perfumería', medals: 2, nodes: ['NW', 'UP', 'CL'],       x: 36, y: 36 },
+      { id: 'modaN',   name: 'Moda Norte', medals: 2, nodes: ['NE', 'UP', 'CR'],       x: 64, y: 36 },
+      { id: 'joyas',   name: 'Joyería',    medals: 3, nodes: ['NW', 'WL', 'CL', 'SW'], x: 22, y: 50 },
+      { id: 'libros',  name: 'Librería',   medals: 3, nodes: ['NE', 'ER', 'CR', 'SE'], x: 78, y: 50 },
+      { id: 'modaS',   name: 'Moda Sur',   medals: 2, nodes: ['CL', 'CR', 'DN'],       x: 50, y: 58 },
+    ],
+  },
+};
 
-// 4 tiendas (regiones) — al ocupar las 4 esquinas de una tienda, te llevas sus 2 medallas para siempre
-export const REGIONS = [
-  { id: 'zapas', name: 'Zapatillas', medals: 2, nodes: ['A1', 'A2', 'C1', 'C2'], x: 34, y: 59.5 },
-  { id: 'ropa',  name: 'Ropa VIP',   medals: 2, nodes: ['C1', 'C2', 'B1', 'B2'], x: 66, y: 59.5 },
-  { id: 'helado',name: 'Heladería',  medals: 2, nodes: ['A2', 'A3', 'C2', 'C3'], x: 34, y: 40.5 },
-  { id: 'cine',  name: 'Cine',       medals: 2, nodes: ['C2', 'C3', 'B2', 'B3'], x: 66, y: 40.5 },
-];
+export function getMap(mapId) {
+  return MAPS[mapId] || MAPS.plantaBaja;
+}
 
-const ADJ = {};
-for (const n of NODES) ADJ[n.id] = [];
-for (const [a, b] of EDGES) { ADJ[a].push(b); ADJ[b].push(a); }
+function buildAdj(map) {
+  const adj = {};
+  for (const n of map.nodes) adj[n.id] = [];
+  for (const [a, b] of map.edges) {
+    adj[a].push(b);
+    adj[b].push(a);
+  }
+  return adj;
+}
+
+// Keep legacy exports pointing to default map for backward compatibility
+export const NODES = MAPS.plantaBaja.nodes;
+export const EDGES = MAPS.plantaBaja.edges;
+export const REGIONS = MAPS.plantaBaja.regions;
 
 const TILE_META = {
   1: { label: 'Oferta',  ability: 'draw',    desc: '+1 ficha' },
@@ -68,34 +157,38 @@ function makeDeck() {
   ]);
 }
 
-export function createInitialState() {
+export function createInitialState(mapId = 'plantaBaja') {
+  const map = getMap(mapId);
   const d0 = makeDeck();
   const d1 = makeDeck();
   const hands = [d0.splice(0, 3), d1.splice(0, 3)];
   const board = {};
-  for (const n of NODES) {
+  for (const n of map.nodes) {
     if (n.id === 'HQ0') board[n.id] = { owner: 0, val: 99, hq: true };
     else if (n.id === 'HQ1') board[n.id] = { owner: 1, val: 99, hq: true };
     else board[n.id] = null;
   }
   return {
+    uid: uid(),
     game: 'guerraRebajas',
+    mapId: map.id,
     board,
     decks: [d0, d1],
     hands,
     medals: [0, 0],
-    claimedRegions: {}, // regionId -> owner
+    claimedRegions: {},
     turn: 0,
-    status: 'playing', // playing | finished
+    status: 'playing',
     winner: null,
     winReason: '',
     lastNode: null,
-    lastLog: 'Coloca una bolsa conectada a tu entrada o roba 2 fichas.',
+    lastLog: `${map.name}: llega a la entrada rival o consigue ${map.medalGoal} medallas.`,
   };
 }
 
-// Devuelve el conjunto de casillas alcanzables desde la base del jugador por camino propio continuo
-export function getConnectedTargets(board, owner) {
+export function getConnectedTargets(board, owner, mapId = 'plantaBaja') {
+  const map = getMap(mapId);
+  const adj = buildAdj(map);
   const hqId = owner === 0 ? 'HQ0' : 'HQ1';
   const visited = new Set([hqId]);
   const queue = [hqId];
@@ -103,7 +196,7 @@ export function getConnectedTargets(board, owner) {
 
   while (queue.length > 0) {
     const curr = queue.shift();
-    for (const nb of ADJ[curr]) {
+    for (const nb of adj[curr] || []) {
       targets.add(nb);
       const occ = board[nb];
       if (occ && occ.owner === owner && !visited.has(nb)) {
@@ -117,17 +210,18 @@ export function getConnectedTargets(board, owner) {
 }
 
 export function getLegalPlacements(state, owner) {
+  const map = getMap(state.mapId);
   const hand = state.hands[owner];
   if (!hand.length) return [];
-  const targets = getConnectedTargets(state.board, owner);
+  const targets = getConnectedTargets(state.board, owner, map.id);
   const enemyHq = owner === 0 ? 'HQ1' : 'HQ0';
   const out = [];
 
   for (let i = 0; i < hand.length; i++) {
     const val = hand[i];
-    // Ability "drop" (value 2): can also be placed on ANY empty non-HQ node ignoring connection!
+    if (!val) continue; // redacted card slot
     const allowedNodes = val === 2
-      ? new Set([...targets, ...NODES.filter(n => !n.hq && !state.board[n.id]).map(n => n.id)])
+      ? new Set([...targets, ...map.nodes.filter(n => !n.hq && !state.board[n.id]).map(n => n.id)])
       : targets;
     for (const nodeId of allowedNodes) {
       const occ = state.board[nodeId];
@@ -146,8 +240,16 @@ export function getLegalPlacements(state, owner) {
 }
 
 export function applyAction(prev, action, actorIndex) {
+  if (action.type === 'selectMap') {
+    if (actorIndex !== 0) return { state: prev };
+    const nextMap = getMap(action.mapId);
+    return { state: createInitialState(nextMap.id), sound: 'dice' };
+  }
+
   const s = structuredClone(prev);
   if (s.status !== 'playing' || actorIndex !== s.turn) return { state: s };
+  const map = getMap(s.mapId);
+  const adj = buildAdj(map);
 
   if (action.type === 'draw') {
     if (s.decks[actorIndex].length === 0) return { state: s };
@@ -181,7 +283,7 @@ export function applyAction(prev, action, actorIndex) {
 
     const prevOcc = s.board[nodeId];
     s.board[nodeId] = { owner: actorIndex, val, hq: false };
-    const label = NODES.find(n => n.id === nodeId)?.label || nodeId;
+    const label = map.nodes.find(n => n.id === nodeId)?.label || nodeId;
 
     if (prevOcc && prevOcc.owner !== actorIndex) {
       s.lastLog = `Superó (${prevOcc.val}) en ${label} con ${val}.`;
@@ -191,38 +293,37 @@ export function applyAction(prev, action, actorIndex) {
       s.lastLog = `Colocó ${val} (${TILE_META[val].label}) en ${label}.`;
     }
 
-    // Apply official-style special troop abilities
     if (val === 1 && s.decks[actorIndex].length > 0 && s.hands[actorIndex].length < 6) {
       s.hands[actorIndex].push(s.decks[actorIndex].pop());
       s.lastLog += ' Habilidad: robó +1 ficha.';
     } else if (val === 3) {
-      const adjEnemy = ADJ[nodeId].find(nb => s.board[nb] && !s.board[nb].hq && s.board[nb].owner !== actorIndex && s.board[nb].val < 3);
+      const adjEnemy = (adj[nodeId] || []).find(
+        nb => s.board[nb] && !s.board[nb].hq && s.board[nb].owner !== actorIndex && s.board[nb].val < 3
+      );
       if (adjEnemy) {
         s.board[adjEnemy] = null;
-        s.lastLog += ` Habilidad: retiró una ficha rival adyacente.`;
+        s.lastLog += ' Habilidad: retiró una ficha rival adyacente.';
       }
     }
 
-    // Check newly surrounded regions
     let sound = prevOcc ? 'dice' : 'place';
-    for (const reg of REGIONS) {
+    for (const reg of map.regions) {
       if (s.claimedRegions[reg.id] !== undefined) continue;
       if (reg.nodes.every(nid => s.board[nid] && s.board[nid].owner === actorIndex)) {
         s.claimedRegions[reg.id] = actorIndex;
         s.medals[actorIndex] += reg.medals;
-        s.lastLog += ` Rodeo la tienda ${reg.name} (+${reg.medals} medallas).`;
+        s.lastLog += ` Rodeó ${reg.name} (+${reg.medals} medallas).`;
         sound = 'gem';
       }
     }
 
-    if (s.medals[actorIndex] >= MEDAL_GOAL) {
+    if (s.medals[actorIndex] >= map.medalGoal) {
       s.status = 'finished';
       s.winner = actorIndex;
       s.winReason = `Alcanzó ${s.medals[actorIndex]} medallas rodeando tiendas.`;
       return { state: s, sound: 'win' };
     }
 
-    // Next turn exhaustion check
     const next = 1 - actorIndex;
     const nextLegal = getLegalPlacements(s, next);
     const nextCanDraw = s.decks[next].length > 0 && s.hands[next].length < 6;
@@ -230,7 +331,7 @@ export function applyAction(prev, action, actorIndex) {
       s.status = 'finished';
       if (s.medals[0] > s.medals[1]) s.winner = 0;
       else if (s.medals[1] > s.medals[0]) s.winner = 1;
-      else s.winner = actorIndex; // tie goes to player who didn't run out
+      else s.winner = actorIndex;
       s.winReason = 'El rival se quedó sin jugadas disponibles.';
       return { state: s, sound: 'win' };
     }
@@ -244,12 +345,21 @@ export function applyAction(prev, action, actorIndex) {
 
 let uiHandIdx = null;
 let lastAnimTs = 0;
+let lastGameUid = null;
 
 export function renderGame(container, s, ctx) {
-  const { isOnline, myIndex, names, dispatch, restart } = ctx;
+  if (s.uid && s.uid !== lastGameUid) {
+    lastGameUid = s.uid;
+    uiHandIdx = null;
+    lastAnimTs = 0;
+  }
+
+  const { isOnline, isRealOnline, myIndex, names, dispatch, restart } = ctx;
+  const map = getMap(s.mapId);
   const active = s.turn;
   const canAct = s.status === 'playing' && (!isOnline || myIndex === active);
   const viewer = isOnline ? myIndex : active;
+  const canPickMap = !isRealOnline || myIndex === 0;
   const isNewPop = Boolean(s.lastNode && s.lastNode.ts !== lastAnimTs);
   if (isNewPop) lastAnimTs = s.lastNode.ts;
 
@@ -265,25 +375,35 @@ export function renderGame(container, s, ctx) {
   container.innerHTML = `
     <div class="game-shell">
       <div class="game-header">
-        <div class="game-status-line">${s.lastLog}</div>
+        <div class="game-status-line">${escapeHtml(s.lastLog)}</div>
         <div class="player-chips">
           <div class="player-chip ${active === 0 && s.status === 'playing' ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--terra)"></span> ${names[0]} · ${s.medals[0]}/${MEDAL_GOAL} med
+            <span class="player-dot" style="background:var(--terra)"></span> ${escapeHtml(names[0])} · ${s.medals[0]}/${map.medalGoal} med
           </div>
           <div class="player-chip ${active === 1 && s.status === 'playing' ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--cobalt)"></span> ${names[1]} · ${s.medals[1]}/${MEDAL_GOAL} med
+            <span class="player-dot" style="background:var(--cobalt)"></span> ${escapeHtml(names[1])} · ${s.medals[1]}/${map.medalGoal} med
           </div>
           <button type="button" class="ghost-btn" id="btn-restart-rb">Reiniciar</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div class="map-picker" role="tablist" aria-label="Elegir mapa">
+          ${Object.values(MAPS).map(m => `
+            <button type="button" class="map-btn ${m.id === map.id ? 'active' : ''}" data-map-id="${m.id}" ${canPickMap ? '' : 'disabled'}>
+              ${escapeHtml(m.name)} (${m.medalGoal} med)
+            </button>
+          `).join('')}
         </div>
       </div>
 
       ${s.status === 'finished' ? `
         <div class="end-banner">
           <div>
-            <h3>Victoria de ${names[s.winner]}</h3>
-            <p>${s.winReason}</p>
+            <h3>Victoria de ${escapeHtml(names[s.winner])}</h3>
+            <p>${escapeHtml(s.winReason)}</p>
           </div>
-          <button class="primary-btn" id="btn-play-again">Otra partida</button>
+          <button type="button" class="primary-btn" id="btn-play-again">Otra partida</button>
         </div>
       ` : ''}
 
@@ -291,23 +411,23 @@ export function renderGame(container, s, ctx) {
         <div class="panel" style="padding:14px;">
           <div class="mall-map">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="mall-lines">
-              ${EDGES.map(([a, b]) => {
-                const na = NODES.find(n => n.id === a);
-                const nb = NODES.find(n => n.id === b);
+              ${map.edges.map(([a, b]) => {
+                const na = map.nodes.find(n => n.id === a);
+                const nb = map.nodes.find(n => n.id === b);
                 return `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}" stroke="#d6dbe6" stroke-width="1.35" stroke-linecap="round" />`;
               }).join('')}
             </svg>
 
-            ${REGIONS.map(r => {
+            ${map.regions.map(r => {
               const owner = s.claimedRegions[r.id];
               const cls = owner === 0 ? 'claimed-0' : owner === 1 ? 'claimed-1' : '';
               return `<div class="mall-shop ${cls}" style="left:${r.x}%;top:${r.y}%;">
-                <span>${r.name}</span>
-                <strong>${owner !== undefined ? (owner === 0 ? names[0].slice(0,4) : names[1].slice(0,4)) : `${r.medals} med`}</strong>
+                <span>${escapeHtml(r.name)}</span>
+                <strong>${owner !== undefined ? escapeHtml((owner === 0 ? names[0] : names[1]).slice(0, 5)) : `${r.medals} med`}</strong>
               </div>`;
             }).join('')}
 
-            ${NODES.map(n => {
+            ${map.nodes.map(n => {
               const occ = s.board[n.id];
               const isLegal = legalSet.has(n.id);
               const pop = isNewPop && s.lastNode && s.lastNode.id === n.id;
@@ -324,7 +444,7 @@ export function renderGame(container, s, ctx) {
                 style="left:${n.x}%;top:${n.y}%;background:${bg};color:${fg};"
                 data-node="${n.id}"
                 ${isLegal ? '' : 'disabled'}
-                title="${n.label}">
+                title="${escapeHtml(n.label)}">
                 ${isHq0 && occ?.owner === 0 ? `<strong>SUR</strong>` :
                   isHq1 && occ?.owner === 1 ? `<strong>NTE</strong>` :
                   occ ? `<strong>${occ.val}</strong>` : `<span class="node-dot"></span>`}
@@ -335,12 +455,12 @@ export function renderGame(container, s, ctx) {
 
         <div class="panel" style="display:flex;flex-direction:column;gap:14px;">
           <div>
-            <h3 style="margin:0 0 4px;">Tu mano (${names[viewer]})</h3>
+            <h3 style="margin:0 0 4px;">Tu mano (${escapeHtml(names[viewer])})</h3>
             <div style="font-size:0.8rem;color:var(--muted);">Reserva: ${s.decks[viewer].length} fichas · Rival: ${s.hands[1 - viewer].length} en mano</div>
           </div>
 
           <div class="rebajas-hand">
-            ${s.hands[viewer].map((val, i) => `
+            ${s.hands[viewer].filter(Boolean).map((val, i) => `
               <button type="button" class="rebajas-tile ${viewer === 0 ? 't0' : 't1'} ${canAct && uiHandIdx === i ? 'selected' : ''}"
                 data-hand="${i}" ${canAct ? '' : 'disabled'}>
                 <strong>${val}</strong>
@@ -350,20 +470,29 @@ export function renderGame(container, s, ctx) {
           </div>
 
           <button type="button" class="secondary-btn" id="btn-draw-rb" ${canDraw ? '' : 'disabled'}>
-            Robar 2 fichas (${s.decks[active].length} quedan)
+            Robar 2 fichas (${s.decks[viewer].length} quedan)
           </button>
 
           <div style="font-size:0.82rem;color:var(--muted);line-height:1.5;background:var(--soft);padding:12px 14px;border-radius:14px;">
-            <strong>Meta:</strong> llega a la <strong>Entrada rival</strong> o consigue <strong>${MEDAL_GOAL} medallas</strong> rodeando las 4 esquinas de una tienda.
+            <strong>Meta (${escapeHtml(map.name)}):</strong> llega a la <strong>Entrada rival</strong> o consigue <strong>${map.medalGoal} medallas</strong> rodeando tiendas.
           </div>
         </div>
       </div>
     </div>
   `;
 
-  container.querySelector('#btn-restart-rb')?.addEventListener('click', () => { uiHandIdx = null; restart(); });
-  container.querySelector('#btn-play-again')?.addEventListener('click', () => { uiHandIdx = null; restart(); });
+  container.querySelector('#btn-restart-rb')?.addEventListener('click', () => { uiHandIdx = null; restart(map.id); });
+  container.querySelector('#btn-play-again')?.addEventListener('click', () => { uiHandIdx = null; restart(map.id); });
   container.querySelector('#btn-draw-rb')?.addEventListener('click', () => { uiHandIdx = null; dispatch({ type: 'draw' }); });
+
+  container.querySelectorAll('[data-map-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextId = btn.dataset.mapId;
+      if (nextId === map.id) return;
+      uiHandIdx = null;
+      dispatch({ type: 'selectMap', mapId: nextId });
+    });
+  });
 
   container.querySelectorAll('[data-hand]').forEach(btn => {
     btn.addEventListener('click', () => {

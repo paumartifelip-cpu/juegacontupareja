@@ -1,12 +1,13 @@
-import { NetManager } from './net.js?v=16';
-import { sfx, toggleSound } from './sound.js?v=16';
-import { pickBotAction } from './bot.js?v=16';
-import * as citaSorpresa from './games/citaSorpresa.js?v=16';
-import * as ito from './games/ito.js?v=16';
-import * as nuestroPiso from './games/nuestroPiso.js?v=16';
-import * as ladronesManta from './games/ladronesManta.js?v=16';
-import * as pulpos from './games/pulpos.js?v=16';
-import * as guerraRebajas from './games/guerraRebajas.js?v=16';
+import { NetManager } from './net.js?v=17';
+import { sfx, toggleSound, isSoundEnabled } from './sound.js?v=17';
+import { pickBotAction } from './bot.js?v=17';
+import { escapeHtml, cleanText, redactStateForPlayer } from './utils.js?v=17';
+import * as citaSorpresa from './games/citaSorpresa.js?v=17';
+import * as ito from './games/ito.js?v=17';
+import * as nuestroPiso from './games/nuestroPiso.js?v=17';
+import * as ladronesManta from './games/ladronesManta.js?v=17';
+import * as pulpos from './games/pulpos.js?v=17';
+import * as guerraRebajas from './games/guerraRebajas.js?v=17';
 
 const GAMES = {
   citaSorpresa: {
@@ -25,7 +26,7 @@ const GAMES = {
     icon: 'assets/icon-mentes.jpg',
     name: 'Mentes en Sintonía',
     short: 'Mentes',
-    meta: 'Cooperativo · Intuición',
+    meta: 'Cooperativo · Escalas del 1 al 100',
     color: '#2748a8',
     darkText: false,
   },
@@ -35,7 +36,7 @@ const GAMES = {
     icon: 'assets/icon-piso.jpg',
     name: 'Nuestro Piso',
     short: 'Nuestro Piso',
-    meta: 'Duelo · Amueblar la casa',
+    meta: 'Duelo · Tablero 9x9 y 53 días',
     color: '#60b5e5',
     darkText: false,
   },
@@ -45,7 +46,7 @@ const GAMES = {
     icon: 'assets/icon-manta.jpg',
     name: 'Ladrones de Manta',
     short: 'Ladrones de Manta',
-    meta: 'Duelo · Estrategia rápida',
+    meta: 'Duelo · 20 pts, 10 coronas o 10 en 1 color',
     color: '#f4d150',
     darkText: true,
   },
@@ -55,7 +56,7 @@ const GAMES = {
     icon: 'assets/icon-pulpos.jpg',
     name: 'Pulpos',
     short: 'Pulpos',
-    meta: 'Estrategia · Piezas ocultas',
+    meta: 'Estrategia · 10x10 y 40 piezas ocultas',
     color: '#3ea68e',
     darkText: false,
   },
@@ -65,7 +66,7 @@ const GAMES = {
     icon: 'assets/icon-manta.jpg',
     name: 'Guerra de Rebajas',
     short: 'Guerra de Rebajas',
-    meta: 'Duelo · Conectar y rodear',
+    meta: 'Duelo · Conectar y rodear tiendas',
     color: '#d94f6d',
     darkText: false,
   },
@@ -75,8 +76,9 @@ const appEl = document.getElementById('app');
 const btnHome = document.getElementById('btn-home');
 const btnLeaveTop = document.getElementById('btn-leave-top');
 const btnOpenRoom = document.getElementById('btn-open-room');
-const btnSoundSide = document.getElementById('btn-sound-side');
-const soundLabel = document.getElementById('sound-label');
+const btnSoundTop = document.getElementById('btn-sound-top');
+const soundSvgOn = document.getElementById('sound-svg-on');
+const soundSvgOff = document.getElementById('sound-svg-off');
 const quickCodeInput = document.getElementById('quick-code-input');
 const pillModeText = document.getElementById('pill-mode-text');
 const pillRoom = document.getElementById('pill-room');
@@ -91,62 +93,62 @@ const reactionLayer = document.getElementById('reaction-layer');
 const HOW_TO = {
   citaSorpresa: {
     image: 'assets/guide-cita.jpg',
-    goal: 'Os coordináis en silencio para llegar a tiempo a la cena sin estresaros.',
+    goal: 'Coordinad vuestros 4 dados en silencio durante 7 rondas para llegar al restaurante sin estrés.',
     steps: [
-      { n: '1', title: 'Acordad el plan antes de tirar', body: 'Antes de lanzar los dados podéis hablar libremente. En cuanto tiréis, silencio.' },
-      { n: '2', title: 'Un dado cada uno por turno', body: 'Cada jugador tiene 4 dados secretos. Solo tú ves los tuyos y eliges dónde poner cada uno.' },
-      { n: '3', title: 'Mantened el equilibrio y despejad problemas', body: 'Poned dados en Balance y Ritmo en cada ronda. Usad Café si necesitáis subir o bajar 1 punto a un dado.' },
-      { n: '4', title: 'Llegad tranquilos a la ronda 7', body: 'Ganaréis si llegáis a la mesa sin imprevistos, en equilibrio y con calma.' },
+      { n: '1', title: 'Charla antes de lanzar, silencio después', body: 'En cada ronda habláis la estrategia antes de tirar. En cuanto salen los dados, nadie puede decir sus números.' },
+      { n: '2', title: 'Balance y Ritmo son obligatorios', body: 'Cada jugador debe colocar 1 dado en Balance y 1 dado en Ritmo en todas las rondas. Si el Balance llega a +-3, perdéis.' },
+      { n: '3', title: 'Despejad imprevistos y completad paneles', body: 'Usad Radio para quitar obstáculos en la ruta, Plan completa Look (3) y Calma (2, 4, 6), y Flow completa Preparativos (4 en orden).' },
+      { n: '4', title: 'Llegada perfecta en la ronda 7', body: 'Ganáis al llegar al tramo 0 sin imprevistos, con Look y Preparativos completos, Balance en 0 y Ritmo menor o igual a vuestra Calma.' },
     ],
   },
   ito: {
     image: 'assets/guide-mentes.jpg',
-    goal: 'Entre los dos ordenáis cartas secretas del 1 al 100 usando solo pistas.',
+    goal: 'Ordenad vuestras cartas secretas del 1 al 100 usando solo pistas del tema en 4 rondas cooperativas.',
     steps: [
-      { n: '1', title: 'Mira tus números secretos', body: 'A cada uno le tocan cartas del 1 al 100. Tu pareja nunca ve tus números.' },
-      { n: '2', title: 'Escribe una cosa para cada carta', body: 'Según el tema de la ronda, inventa una frase que encaje con tu número y guárdala.' },
-      { n: '3', title: 'Ordenad las pistas de menor a mayor', body: 'Cuando estén todas listas, muévelas con las flechas de izquierda (más baja) a derecha (más alta).' },
-      { n: '4', title: 'Descubrid los números', body: 'Id girando las cartas una a una. Si van subiendo, ganáis la ronda.' },
+      { n: '1', title: 'Cartas secretas del 1 al 100', body: 'En la ronda 1 recibís 1 carta cada uno, y sube hasta 4 cartas por persona en la ronda 4. Nunca digas tu número.' },
+      { n: '2', title: 'Escribe una pista por carta', body: 'Según el tema y la escala (1 mínimo, 100 máximo), escribe una frase o ejemplo para cada una de tus cartas y guárdala.' },
+      { n: '3', title: 'Ordenad de menor a mayor', body: 'Cuando todas las pistas estén guardadas, colocad las tarjetas de izquierda (número más bajo) a derecha (número más alto).' },
+      { n: '4', title: 'Revelad con 3 vidas', body: 'Girad las cartas una por una. Cada carta menor que una anterior resta 1 vida; si superáis las 4 rondas con vida, ganáis.' },
     ],
   },
   nuestroPiso: {
     image: 'assets/guide-piso.jpg',
-    goal: 'Llenad vuestro piso con muebles sin dejar muchos huecos vacíos.',
+    goal: 'Amuebla tu plano de 9x9 a lo largo de 53 días gestionando monedas, tiempo e ingresos.',
     steps: [
-      { n: '1', title: 'Juega quien vaya más atrás', body: 'El calendario va del día 0 al 28. Quien esté más atrás en el calendario es quien juega.' },
-      { n: '2', title: 'Compra un mueble o descansa', body: 'Elige una pieza de la tienda para colocarla en tu plano, o descansa para avanzar y cobrar dinero.' },
-      { n: '3', title: 'Cobra en los días amarillos', body: 'Cuando cruces un día de paga, ganas la suma de ingresos de todos tus muebles.' },
-      { n: '4', title: 'Aprovecha cada casilla', body: 'Al final gana quien tenga más puntos después de restar 2 puntos por cada hueco vacío.' },
+      { n: '1', title: 'Siempre juega quien va más atrás', body: 'El calendario tiene 53 casillas. Quien esté más atrás en el recorrido juega (incluso varios turnos seguidos si sigue detrás).' },
+      { n: '2', title: 'Compra uno de los 3 muebles o descansa', body: 'Puedes pagar monedas por una de las 3 siguientes piezas, girarla o voltearla y colocarla en tu 9x9, o avanzar delante del rival cobrando 1 moneda por día.' },
+      { n: '3', title: 'Días de paga, cojines 1x1 y bonus 7x7', body: 'Al cruzar una marca amarilla cobras la suma de paga de tus muebles. El primero en cruzar una marca de cojín gana un 1x1 gratis, y el primer cuadrado 7x7 lleno da +7 puntos.' },
+      { n: '4', title: 'Puntuación final en el día 53', body: 'Cuando ambos llegan al día 53, gana quien sume más puntos: tus monedas más el bonus 7x7 menos 2 puntos por cada hueco vacío.' },
     ],
   },
   ladronesManta: {
     image: 'assets/guide-manta.jpg',
-    goal: 'Recoge fichas de la cama para conseguir jugadas y ganar la partida.',
+    goal: 'Coge fichas en línea en la cama 5x5, compra jugadas nocturnas y alcanza una de las 3 victorias oficiales.',
     steps: [
-      { n: '1', title: 'Coge fichas en línea', body: 'En tu turno puedes coger 1, 2 o 3 fichas seguidas (en horizontal, vertical o diagonal).' },
-      { n: '2', title: 'Compra jugadas nocturnas', body: 'También puedes gastar tus fichas en cartas. Cada carta te abarata las siguientes del mismo color.' },
-      { n: '3', title: 'Usa el Edredón como comodín', body: 'La ficha amarilla vale por cualquier color, pero solo puedes coger una por turno.' },
-      { n: '4', title: 'Tres formas de ganar', body: 'Gana el primero en llegar a 16 puntos, 8 coronas o 9 puntos de un mismo color.' },
+      { n: '1', title: 'Hasta 3 fichas seguidas en línea', body: 'Coge 1, 2 o 3 fichas adyacentes en horizontal, vertical o diagonal (sin Edredones). Si coges 3 iguales o 2 de Calor, el rival gana 1 Ventaja.' },
+      { n: '2', title: 'Reserva con Edredón comodín', body: 'Si seleccionas 1 Edredón amarillo en el tablero, puedes cogerlo reservando 1 carta del mercado (máximo 3 reservadas). El Edredón vale por cualquier color.' },
+      { n: '3', title: 'Descuentos, habilidades y Cartas Reales', body: 'Cada carta comprada da descuento permanente, puntos, habilidades (turno extra, ventaja o robo) y coronas. Con 3 y 6 coronas ganas una Carta Real.' },
+      { n: '4', title: 'Tres condiciones de victoria inmediata', body: 'Ganas al instante si consigues 20 puntos totales, 10 coronas o 10 puntos acumulados en un mismo color.' },
     ],
   },
   pulpos: {
     image: 'assets/icon-pulpos.jpg',
-    goal: 'Encuentra y captura la Perla secreta de tu pareja antes de que capture la tuya.',
+    goal: 'Coloca tus 40 piezas en secreto en el tablero 10x10 y captura la Perla oculta del rival.',
     steps: [
-      { n: '1', title: 'Piezas ocultas', body: 'Cada uno tiene 12 piezas iguales (tu color frente al suyo). No ves el rango de las piezas del rival.' },
-      { n: '2', title: 'Mueve un pulpo por turno', body: 'Avanza 1 casilla en cruz (o varias con el Explorador 2). Al chocar, gana el número más alto.' },
-      { n: '3', title: 'Bombas y Espía', body: 'Las Bombas frenan a todos menos al Desactivador (3). El Espía (1) vence al Jefe (10) si ataca primero.' },
-      { n: '4', title: 'Captura la Perla', body: 'Ganas al capturar la Perla secreta del rival o si lo dejas sin pulpos que puedan moverse.' },
+      { n: '1', title: 'Despliegue secreto de 40 piezas', body: 'Antes de empezar, intercambia tus pulpos libremente en tus 4 filas para esconder tu Perla detrás de tus 6 Bombas y tus rangos altos.' },
+      { n: '2', title: 'Movimiento y lagos centrales', body: 'Los pulpos del 1 al 10 mueven 1 casilla en cruz (el Explorador 2 puede avanzar varias casillas libres en línea recta). Los 2 lagos centrales bloquean el paso.' },
+      { n: '3', title: 'Duelos, Bombas y Espía', body: 'Al entrar en una casilla rival se revelan ambos rangos y gana el más alto (en empate caen los dos). Las Bombas derrotan a todos salvo al Desactivador (3), y el Espía (1) vence al Jefe (10) si ataca él.' },
+      { n: '4', title: 'Captura la Perla rival', body: 'Ganas en cuanto atacas la Perla secreta del otro jugador o si lo dejas sin ninguna pieza móvil.' },
     ],
   },
   guerraRebajas: {
     image: 'assets/guide-manta.jpg',
-    goal: 'Abre camino desde tu entrada para rodear tiendas y llegar a la entrada rival.',
+    goal: 'Conecta fichas desde tu entrada para rodear tiendas y conquistar la entrada rival.',
     steps: [
-      { n: '1', title: 'Roba o coloca', body: 'En tu turno eliges entre robar 2 fichas de tu reserva o colocar 1 ficha en el mapa.' },
-      { n: '2', title: 'Siempre conectado', body: 'Solo puedes poner ficha en una casilla conectada a tu entrada por un camino continuo de tus fichas.' },
-      { n: '3', title: 'Supera al rival', body: 'Puedes poner una ficha encima de una del otro solo si tu número es más alto.' },
-      { n: '4', title: 'Dos formas de ganar', body: 'Ganas al llegar a la entrada rival o al conseguir 4 medallas rodeando tiendas.' },
+      { n: '1', title: 'Robar 2 fichas o desplegar 1', body: 'En tu turno eliges entre robar 2 fichas de tu reserva (máximo 6 en mano) o colocar 1 ficha en el mapa del centro comercial.' },
+      { n: '2', title: 'Línea continua desde tu entrada', body: 'Debes colocar en casillas conectadas a tu entrada mediante un camino ininterrumpido de tus propias fichas (salvo la ficha 2, que entra en cualquier hueco vacío).' },
+      { n: '3', title: 'Apilar y habilidades 1, 2 y 3', body: 'Puedes cubrir fichas propias o fichas rivales de menor fuerza. La ficha 1 roba +1 ficha, la 2 salta a cualquier hueco libre y la 3 retira una ficha rival menor adyacente.' },
+      { n: '4', title: 'Medallas permanentes o Entrada rival', body: 'Si ocupas a la vez todos los puntos alrededor de una tienda, ganas sus medallas para siempre. Ganas al llegar a la meta de medallas del mapa o al entrar en la base rival.' },
     ],
   },
 };
@@ -162,14 +164,15 @@ const state = {
   tab: 'home', // 'home' | 'room'
   gameTab: 'play', // 'play' | 'howto'
   playMode: 'bot', // 'bot' | 'local' | 'online'
-  myName: safeGet('mpd_name', 'Pau'),
-  names: ['Pau', 'Bot'],
+  myName: cleanText(safeGet('mpd_name', 'Pau'), 20, 'Pau'),
+  names: ['Pau', 'Máquina'],
   roomStatus: 'local', // local | waiting | online | offline
   roomCode: null,
   currentGameId: null,
-  gameState: null,
+  gameState: null, // Authoritative on host/local/bot; redacted view on guest
   prefillCode: new URLSearchParams(window.location.search).get('sala') || '',
 };
+state.names[0] = state.myName;
 let botTimer = null;
 
 if (state.prefillCode) {
@@ -177,6 +180,7 @@ if (state.prefillCode) {
 }
 
 function showToast(msg) {
+  if (!msg) return;
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
@@ -184,27 +188,38 @@ function showToast(msg) {
   setTimeout(() => el.remove(), 3200);
 }
 
-function spawnEmoji(emoji) {
+function spawnReactionTag(label) {
+  const safe = cleanText(label, 14, '');
+  if (!safe) return;
   const el = document.createElement('div');
   el.className = 'floating-emoji';
-  el.textContent = emoji;
-  el.style.left = `${25 + Math.random() * 55}vw`;
+  el.textContent = safe;
+  el.style.left = `${25 + Math.random() * 50}vw`;
   reactionLayer.appendChild(el);
-  setTimeout(() => el.remove(), 2050);
+  setTimeout(() => el.remove(), 1950);
 }
 
 function showChatBubble(sender, text) {
+  const cleanSender = cleanText(sender, 20, 'Pareja');
+  const cleanMsg = cleanText(text, 120, '');
+  if (!cleanMsg) return;
   const el = document.createElement('div');
   el.className = 'chat-bubble';
-  el.innerHTML = `<strong style="color:#f4d150;">${escapeHtml(sender)}:</strong> ${escapeHtml(text)}`;
+  el.innerHTML = `<strong style="color:#f4d150;">${escapeHtml(cleanSender)}:</strong> ${escapeHtml(cleanMsg)}`;
   chatMessages.appendChild(el);
   setTimeout(() => el.remove(), 5200);
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
+function sendGuestSync(extra = {}) {
+  if (!net.isOnline() || net.mode !== 'host' || !state.currentGameId || !state.gameState) return;
+  const redactedForGuest = redactStateForPlayer(state.currentGameId, state.gameState, 1);
+  net.send({
+    type: 'sync',
+    gameId: state.currentGameId,
+    gameState: redactedForGuest,
+    names: state.names,
+    ...extra,
+  });
 }
 
 const net = new NetManager({
@@ -216,35 +231,43 @@ const net = new NetManager({
   onPeerJoin() {
     clearTimeout(botTimer);
     sfx.gem();
-    showToast('Tu pareja se ha unido a la sala.');
+    showToast('Tu pareja está conectada en la sala.');
     state.tab = 'home';
     state.playMode = 'online';
     if (net.mode === 'host' && state.currentGameId && state.gameState) {
-      net.send({ type: 'sync', gameId: state.currentGameId, gameState: state.gameState, names: state.names });
+      sendGuestSync();
     }
     renderCurrent();
   },
   onPeerLeave() {
-    showToast('Tu pareja se ha desconectado.');
+    showToast('Tu pareja se ha desconectado. Esperando reconexión...');
     renderCurrent();
   },
   onError(msg) {
     showToast(msg);
   },
   onMessage(msg) {
-    if (!msg || !msg.type) return;
+    if (!msg || typeof msg !== 'object' || !msg.type) return;
     if (msg.type === 'hello') {
       const otherIdx = net.mode === 'host' ? 1 : 0;
-      state.names[otherIdx] = msg.name || (otherIdx === 0 ? 'Pareja 1' : 'Pareja 2');
+      state.names[otherIdx] = cleanText(msg.name, 20, otherIdx === 0 ? 'Pareja 1' : 'Pareja 2');
       state.names[net.myPlayerIndex] = state.myName;
-      if (net.mode === 'host') net.send({ type: 'names', names: state.names });
+      if (net.mode === 'host') {
+        net.send({ type: 'names', names: state.names });
+        if (state.currentGameId && state.gameState) sendGuestSync();
+      }
       renderCurrent();
-    } else if (msg.type === 'names') {
-      state.names = msg.names;
+    } else if (msg.type === 'names' && Array.isArray(msg.names)) {
+      state.names = [
+        cleanText(msg.names[0], 20, 'Pareja 1'),
+        cleanText(msg.names[1], 20, 'Pareja 2'),
+      ];
       renderCurrent();
     } else if (msg.type === 'startGame') {
+      if (!GAMES[msg.gameId] || !msg.gameState) return;
       state.currentGameId = msg.gameId;
       state.gameState = msg.gameState;
+      state.gameTab = 'play';
       sfx.dice();
       renderCurrent();
     } else if (msg.type === 'leaveGame') {
@@ -252,16 +275,24 @@ const net = new NetManager({
       state.gameState = null;
       renderCurrent();
     } else if (msg.type === 'action' && net.mode === 'host') {
-      handleAction(msg.action, 1);
-    } else if (msg.type === 'sync') {
+      if (msg.action && typeof msg.action === 'object') {
+        handleAction(msg.action, 1);
+      }
+    } else if (msg.type === 'sync' && net.mode === 'guest') {
+      if (!GAMES[msg.gameId] || !msg.gameState) return;
       state.currentGameId = msg.gameId;
       state.gameState = msg.gameState;
-      if (msg.names) state.names = msg.names;
+      if (Array.isArray(msg.names)) {
+        state.names = [
+          cleanText(msg.names[0], 20, 'Pareja 1'),
+          cleanText(msg.names[1], 20, 'Pareja 2'),
+        ];
+      }
       if (msg.sound && sfx[msg.sound]) sfx[msg.sound]();
-      if (msg.toast) showToast(msg.toast);
+      if (msg.toast) showToast(cleanText(msg.toast, 100, ''));
       renderCurrent();
-    } else if (msg.type === 'emoji') {
-      spawnEmoji(msg.emoji);
+    } else if (msg.type === 'react') {
+      spawnReactionTag(msg.label);
     } else if (msg.type === 'chat') {
       sfx.msg();
       showChatBubble(msg.sender, msg.text);
@@ -274,7 +305,7 @@ function copyInviteLink() {
   const url = `${window.location.origin}${window.location.pathname}?sala=${state.roomCode}`;
   navigator.clipboard?.writeText(url).then(() => {
     sfx.click();
-    showToast('Enlace de sala copiado');
+    showToast(`Enlace de sala ${state.roomCode} copiado`);
   }).catch(() => {
     prompt('Copia este enlace:', url);
   });
@@ -286,24 +317,23 @@ function scheduleBotIfNeeded() {
   if (!state.currentGameId || !state.gameState) return;
   const action = pickBotAction(state.currentGameId, state.gameState);
   if (!action) return;
-  // Don't auto-roll discuss phase in Cita Sorpresa so user reads the discussion banner
   if (state.currentGameId === 'citaSorpresa' && action.type === 'rollDice') return;
-  const botDelay = state.currentGameId === 'ito' ? 350 : state.currentGameId === 'pulpos' ? 1900 : 620;
+  const botDelay = state.currentGameId === 'ito' ? 350 : state.currentGameId === 'pulpos' ? 1650 : 580;
   botTimer = setTimeout(() => {
-    if (!state.currentGameId || !state.gameState || state.playMode !== 'bot') return;
+    if (!state.currentGameId || !state.gameState || state.playMode !== 'bot' || net.isOnline()) return;
     handleAction(action, 1);
   }, botDelay);
 }
 
-function startGame(gameId) {
+function startGame(gameId, customInitArg = undefined) {
   const g = GAMES[gameId];
   if (!g) return;
   if (net.mode === 'guest' && net.isOnline()) {
-    showToast('El anfitrión elige el juego');
+    showToast('El anfitrión elige o reinicia el juego');
     return;
   }
   clearTimeout(botTimer);
-  const initial = g.mod.createInitialState();
+  const initial = g.mod.createInitialState(customInitArg);
   state.currentGameId = gameId;
   state.gameState = initial;
   state.gameTab = 'play';
@@ -311,14 +341,17 @@ function startGame(gameId) {
     state.names = [state.myName || 'Pau', state.playMode === 'bot' ? 'Máquina' : 'Pareja'];
   }
   sfx.dice();
-  if (net.isOnline()) net.send({ type: 'startGame', gameId, gameState: initial });
+  if (net.isOnline() && net.mode === 'host') {
+    const redactedForGuest = redactStateForPlayer(gameId, initial, 1);
+    net.send({ type: 'startGame', gameId, gameState: redactedForGuest });
+  }
   renderCurrent();
   scheduleBotIfNeeded();
 }
 
 function handleAction(action, explicitActor = null) {
   const g = GAMES[state.currentGameId];
-  if (!g || !state.gameState) return;
+  if (!g || !state.gameState || !action || typeof action !== 'object') return;
   if (net.mode === 'guest' && net.isOnline()) {
     net.send({ type: 'action', action });
     return;
@@ -326,9 +359,14 @@ function handleAction(action, explicitActor = null) {
   let actor = explicitActor;
   if (actor === null) {
     if (net.isOnline()) actor = net.myPlayerIndex;
-    else if (state.currentGameId === 'citaSorpresa') actor = state.gameState.turn;
+    else if (state.playMode === 'bot') {
+      // Human is always player 0 in vsBot mode
+      actor = 0;
+    } else if (state.currentGameId === 'citaSorpresa') actor = state.gameState.turn;
     else if (state.currentGameId === 'ladronesManta') actor = state.gameState.turn;
-    else if (state.currentGameId === 'pulpos') actor = state.gameState.turn;
+    else if (state.currentGameId === 'pulpos') {
+      actor = state.gameState.phase === 'setup' ? (state.gameState.setupViewer ?? 0) : state.gameState.turn;
+    }
     else if (state.currentGameId === 'guerraRebajas') actor = state.gameState.turn;
     else if (state.currentGameId === 'nuestroPiso') actor = state.gameState.pos[0] <= state.gameState.pos[1] ? 0 : 1;
     else if (state.currentGameId === 'ito') actor = state.gameState.localActivePlayer;
@@ -341,7 +379,7 @@ function handleAction(action, explicitActor = null) {
     if (res.sound && sfx[res.sound]) sfx[res.sound]();
     if (res.toast) showToast(res.toast);
     if (net.isOnline() && net.mode === 'host') {
-      net.send({ type: 'sync', gameId: state.currentGameId, gameState: state.gameState, names: state.names, sound: res.sound, toast: res.toast });
+      sendGuestSync({ sound: res.sound, toast: res.toast });
     }
     renderCurrent();
     scheduleBotIfNeeded();
@@ -362,8 +400,15 @@ function updateChrome() {
   pillRoom.classList.toggle('hidden', !state.roomCode);
   if (state.roomCode) pillRoomText.textContent = state.roomCode;
 
+  const soundOn = isSoundEnabled();
+  soundSvgOn?.classList.toggle('hidden', !soundOn);
+  soundSvgOff?.classList.toggle('hidden', soundOn);
+
   document.querySelectorAll('.side-link[data-nav]').forEach(btn => {
     btn.classList.toggle('active', !state.currentGameId && btn.dataset.nav === state.tab);
+  });
+  document.querySelectorAll('.mob-link[data-mob-nav]').forEach(btn => {
+    btn.classList.toggle('active', !state.currentGameId && btn.dataset.mobNav === state.tab);
   });
   document.querySelectorAll('.side-link[data-start-nav]').forEach(btn => {
     btn.classList.toggle('active', state.currentGameId === btn.dataset.startNav);
@@ -384,11 +429,18 @@ function renderHome() {
       </div>
     </div>
 
+    ${net.mode === 'guest' && net.isOnline() ? `
+      <div class="panel" style="margin-bottom:20px;background:var(--terra-soft);border-color:var(--terra);">
+        <strong>Conectado con ${escapeHtml(state.names[0])}</strong>
+        <span style="display:block;font-size:0.88rem;color:var(--muted);margin-top:4px;">Esperando a que el anfitrión elija uno de los 6 juegos para empezar...</span>
+      </div>
+    ` : ''}
+
     <div class="hero-cards">
       ${Object.values(GAMES).map(g => `
         <button type="button" class="hero-card ${g.darkText ? 'dark-text' : ''}" style="--c:${g.color};" data-start-game="${g.id}" ${canPick ? '' : 'disabled'}>
-          <img class="hc-img" src="${g.icon}" alt="${g.name}" />
-          <strong>${g.short}</strong>
+          <img class="hc-img" src="${g.icon}" alt="${escapeHtml(g.name)}" />
+          <strong>${escapeHtml(g.short)}</strong>
         </button>
       `).join('')}
     </div>
@@ -415,8 +467,8 @@ function renderHome() {
             <div class="row-item-left">
               <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg></div>
               <div>
-                <strong>${state.roomCode ? `Sala ${state.roomCode}` : 'Crear sala online'}</strong>
-                <small>${state.roomStatus === 'online' ? 'Ya estáis conectados' : 'Comparte un enlace con tu pareja'}</small>
+                <strong>${state.roomCode ? `Sala ${escapeHtml(state.roomCode)}` : 'Crear sala online'}</strong>
+                <small>${state.roomStatus === 'online' ? 'Ya estáis conectados · copiar enlace' : 'Comparte un enlace con tu pareja'}</small>
               </div>
             </div>
             <span class="row-chevron">›</span>
@@ -438,7 +490,7 @@ function renderHome() {
               <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="3"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M12 6V3"/></svg></div>
               <div>
                 <strong>Contra la máquina</strong>
-                <small>${state.playMode === 'bot' ? 'Activo ahora' : 'Juega solo cuando quieras'}</small>
+                <small>${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'Activo ahora' : 'Juega solo cuando quieras'}</small>
               </div>
             </div>
             <span class="row-chevron">›</span>
@@ -449,7 +501,7 @@ function renderHome() {
               <div class="row-ico"><svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/></svg></div>
               <div>
                 <strong>Modo local</strong>
-                <small>${state.playMode === 'local' ? 'Activo ahora' : 'Jugad en el mismo dispositivo'}</small>
+                <small>${state.roomStatus !== 'online' && state.playMode === 'local' ? 'Activo ahora' : 'Jugad en el mismo dispositivo'}</small>
               </div>
             </div>
             <span class="row-chevron">›</span>
@@ -459,26 +511,22 @@ function renderHome() {
     </div>
   `;
 
-  appEl.querySelector('#hms-bot')?.addEventListener('click', () => {
+  const switchOfflineMode = (mode, msg) => {
     net.destroy();
     state.roomStatus = 'local';
     state.roomCode = null;
-    state.playMode = 'bot';
-    showToast('Modo contra la máquina activado');
+    state.playMode = mode;
+    showToast(msg);
     renderCurrent();
-  });
-  appEl.querySelector('#hms-local')?.addEventListener('click', () => {
-    net.destroy();
-    state.roomStatus = 'local';
-    state.roomCode = null;
-    state.playMode = 'local';
-    showToast('Modo en pareja (local) activado');
-    renderCurrent();
-  });
-  appEl.querySelector('#hms-online')?.addEventListener('click', () => {
-    state.tab = 'room';
-    renderCurrent();
-  });
+  };
+
+  appEl.querySelector('#hms-bot')?.addEventListener('click', () => switchOfflineMode('bot', 'Modo contra la máquina activado'));
+  appEl.querySelector('#hms-local')?.addEventListener('click', () => switchOfflineMode('local', 'Modo en pareja (local) activado'));
+  appEl.querySelector('#hms-online')?.addEventListener('click', () => { state.tab = 'room'; renderCurrent(); });
+  appEl.querySelector('#row-bot')?.addEventListener('click', () => switchOfflineMode('bot', 'Modo contra la máquina activado'));
+  appEl.querySelector('#row-local')?.addEventListener('click', () => switchOfflineMode('local', 'Modo local activado'));
+  appEl.querySelector('#row-join')?.addEventListener('click', () => { state.tab = 'room'; renderCurrent(); });
+
   appEl.querySelectorAll('[data-start-game]').forEach(btn => {
     btn.addEventListener('click', () => startGame(btn.dataset.startGame));
   });
@@ -497,26 +545,6 @@ function renderHome() {
       showToast(err.message || 'No se pudo crear la sala');
     }
   });
-  appEl.querySelector('#row-join')?.addEventListener('click', () => {
-    state.tab = 'room';
-    renderCurrent();
-  });
-  appEl.querySelector('#row-bot')?.addEventListener('click', () => {
-    net.destroy();
-    state.roomStatus = 'local';
-    state.roomCode = null;
-    state.playMode = 'bot';
-    showToast('Modo contra la máquina activado');
-    renderCurrent();
-  });
-  appEl.querySelector('#row-local')?.addEventListener('click', () => {
-    net.destroy();
-    state.roomStatus = 'local';
-    state.roomCode = null;
-    state.playMode = 'local';
-    showToast('Modo local activado');
-    renderCurrent();
-  });
 }
 
 function renderRoom() {
@@ -528,8 +556,8 @@ function renderRoom() {
 
     <div class="room-card">
       <div class="room-code-big">
-        <small>${state.roomStatus === 'online' ? 'Conectados' : state.roomStatus === 'waiting' ? 'Comparte este código' : 'Sin sala activa'}</small>
-        <strong>${state.roomCode || '· · · · ·'}</strong>
+        <small>${state.roomStatus === 'online' ? `Conectado con ${escapeHtml(state.names[1 - net.myPlayerIndex])}` : state.roomStatus === 'waiting' ? 'Comparte este código con tu pareja' : 'Sin sala activa'}</small>
+        <strong>${escapeHtml(state.roomCode || '· · · · ·')}</strong>
       </div>
 
       ${state.roomCode ? `
@@ -543,13 +571,13 @@ function renderRoom() {
       <button type="button" class="teal-btn" id="btn-join-room">Unirme a la sala</button>
 
       ${state.roomStatus !== 'local' ? `
-        <button type="button" class="secondary-btn" id="btn-back-local">Volver a modo local</button>
+        <button type="button" class="secondary-btn" id="btn-back-local">Cerrar sala y volver a local</button>
       ` : ''}
     </div>
   `;
 
   appEl.querySelector('#input-name')?.addEventListener('input', (e) => {
-    state.myName = e.target.value.trim() || 'Tú';
+    state.myName = cleanText(e.target.value, 20, 'Tú');
     safeSet('mpd_name', state.myName);
   });
   appEl.querySelector('#btn-copy')?.addEventListener('click', copyInviteLink);
@@ -568,8 +596,9 @@ function renderRoom() {
     const code = appEl.querySelector('#input-code')?.value;
     try {
       await net.joinRoom(code, state.myName);
+      state.prefillCode = '';
       sfx.gem();
-      showToast('¡Conectados!');
+      showToast('Conectados');
       state.tab = 'home';
       renderCurrent();
     } catch (err) {
@@ -593,10 +622,10 @@ function renderCurrent() {
     appEl.innerHTML = `
       <div class="in-game-hero ${g.darkText ? 'dark-text' : ''}" style="--c:${g.color};">
         <div class="in-game-hero-left">
-          <img src="${g.icon}" alt="${g.name}" />
+          <img src="${g.icon}" alt="${escapeHtml(g.name)}" />
           <div>
-            <small>${inOnline ? `Online · ${state.roomCode}` : state.playMode === 'bot' ? 'Contra la máquina' : 'En pareja (local)'}</small>
-            <h2>${g.name}</h2>
+            <small>${inOnline ? `Online · ${escapeHtml(state.roomCode)}` : state.playMode === 'bot' ? 'Contra la máquina' : 'En pareja (local)'}</small>
+            <h2>${escapeHtml(g.name)}</h2>
           </div>
         </div>
         <div class="in-game-hero-actions">
@@ -626,6 +655,7 @@ function renderCurrent() {
       renderCurrent();
       scheduleBotIfNeeded();
     });
+
     const mount = appEl.querySelector('#game-mount');
     if (state.gameTab === 'howto') {
       const h = HOW_TO[state.currentGameId];
@@ -633,11 +663,11 @@ function renderCurrent() {
       mount.innerHTML = `
         <div class="howto-wrap" style="--gcolor:${g.color};--gtext:${gtext};">
           <div class="howto-hero">
-            <img src="${h.image}" alt="Cómo jugar a ${g.name}" />
+            <img src="${h.image}" alt="Cómo jugar a ${escapeHtml(g.name)}" />
             <div>
-              <small>Guía rápida</small>
-              <h3>${g.name}</h3>
-              <p>${h.goal}</p>
+              <small>Guía oficial</small>
+              <h3>${escapeHtml(g.name)}</h3>
+              <p>${escapeHtml(h.goal)}</p>
             </div>
           </div>
 
@@ -646,8 +676,8 @@ function renderCurrent() {
               <div class="howto-step-card">
                 <span class="howto-num">${st.n}</span>
                 <div class="howto-step-body">
-                  <h4>${st.title}</h4>
-                  <p>${st.body}</p>
+                  <h4>${escapeHtml(st.title)}</h4>
+                  <p>${escapeHtml(st.body)}</p>
                 </div>
               </div>
             `).join('')}
@@ -661,12 +691,19 @@ function renderCurrent() {
       mount.querySelector('#btn-go-play')?.addEventListener('click', () => { state.gameTab = 'play'; renderCurrent(); });
       return;
     }
-    g.mod.renderGame(mount, state.gameState, {
-      isOnline: net.isOnline() || state.playMode === 'bot',
-      myIndex: net.isOnline() ? net.myPlayerIndex : 0,
+
+    const viewerIndex = inOnline ? net.myPlayerIndex : 0;
+    const viewState = (inOnline && net.mode === 'host') || state.playMode === 'bot'
+      ? redactStateForPlayer(state.currentGameId, state.gameState, viewerIndex)
+      : state.gameState;
+
+    g.mod.renderGame(mount, viewState, {
+      isOnline: inOnline || state.playMode === 'bot',
+      isRealOnline: inOnline,
+      myIndex: viewerIndex,
       names: state.names,
       dispatch: handleAction,
-      restart: () => startGame(state.currentGameId),
+      restart: (arg) => startGame(state.currentGameId, arg),
       toast: showToast,
     });
     return;
@@ -686,34 +723,37 @@ function goHome() {
   renderCurrent();
 }
 
-btnHome.addEventListener('click', goHome);
-btnLeaveTop.addEventListener('click', goHome);
-btnOpenRoom.addEventListener('click', () => {
+function navigateTab(targetTab) {
+  clearTimeout(botTimer);
+  if (state.currentGameId && net.isOnline() && net.mode === 'host') {
+    net.send({ type: 'leaveGame' });
+  }
   state.currentGameId = null;
   state.gameState = null;
-  state.tab = 'room';
+  state.tab = targetTab;
   renderCurrent();
-});
+}
+
+btnHome.addEventListener('click', goHome);
+btnLeaveTop.addEventListener('click', goHome);
+btnOpenRoom.addEventListener('click', () => navigateTab('room'));
+pillRoom?.addEventListener('click', copyInviteLink);
 
 document.querySelectorAll('.side-link[data-nav]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (state.currentGameId && net.isOnline() && net.mode === 'host') {
-      net.send({ type: 'leaveGame' });
-    }
-    state.currentGameId = null;
-    state.gameState = null;
-    state.tab = btn.dataset.nav;
-    renderCurrent();
-  });
+  btn.addEventListener('click', () => navigateTab(btn.dataset.nav));
+});
+
+document.querySelectorAll('.mob-link[data-mob-nav]').forEach(btn => {
+  btn.addEventListener('click', () => navigateTab(btn.dataset.mobNav));
 });
 
 document.querySelectorAll('.side-link[data-start-nav]').forEach(btn => {
   btn.addEventListener('click', () => startGame(btn.dataset.startNav));
 });
 
-btnSoundSide?.addEventListener('click', () => {
+btnSoundTop?.addEventListener('click', () => {
   const on = toggleSound();
-  if (soundLabel) soundLabel.textContent = on ? 'Sonido' : 'Silencio';
+  updateChrome();
   showToast(on ? 'Sonido activado' : 'Silenciado');
 });
 
@@ -725,7 +765,7 @@ quickCodeInput.addEventListener('keydown', async (e) => {
   try {
     await net.joinRoom(code, state.myName);
     sfx.gem();
-    showToast('¡Conectados!');
+    showToast('Conectados');
     state.tab = 'home';
     renderCurrent();
   } catch (err) {
@@ -733,17 +773,18 @@ quickCodeInput.addEventListener('keydown', async (e) => {
   }
 });
 
-chatDock.querySelectorAll('.react-btn').forEach(btn => {
+chatDock.querySelectorAll('[data-react]').forEach(btn => {
   btn.addEventListener('click', () => {
-    const emoji = btn.dataset.emoji;
-    spawnEmoji(emoji);
-    if (net.isOnline()) net.send({ type: 'emoji', emoji });
+    const label = btn.dataset.react;
+    sfx.click();
+    spawnReactionTag(label);
+    if (net.isOnline()) net.send({ type: 'react', label });
   });
 });
 
 chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const text = chatInput.value.trim();
+  const text = cleanText(chatInput.value, 120, '');
   if (!text) return;
   chatInput.value = '';
   sfx.msg();

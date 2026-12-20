@@ -79,13 +79,13 @@ Cuando todos los dados están colocados:
 
 ## 6. Zonas del Panel de Control
 
-### 1. ⚖️ Eje / Horizonte artificial *(Obligatorio — ambos)*
+### 1. Eje / Horizonte artificial *(Obligatorio — ambos)*
 - Requiere **1 dado del Piloto** y **1 dado del Copiloto**.
 - Cuando ambos están puestos, se compara su diferencia: el avión se inclina hacia el lado del dado **más alto** tantas muescas como la diferencia entre ambos.
   - Ejemplo: Piloto pone `2` y Copiloto pone `5` → diferencia de `3` hacia el lado del Copiloto.
 - **Derrota inmediata:** si la inclinación llega al límite rojo (demasiado inclinado), el avión entra en pérdida y se estrella.
 
-### 2. 🚀 Motores *(Obligatorio — ambos)*
+### 2. Motores *(Obligatorio — ambos)*
 - Requiere **1 dado del Piloto** y **1 dado del Copiloto**.
 - Se **suman** ambos valores para obtener la **velocidad** de la ronda.
 - La velocidad se compara con los marcadores **azul** (tren) y **naranja** (flaps) de la barra aerodinámica:
@@ -94,19 +94,19 @@ Cuando todos los dados están colocados:
   - **Velocidad > marcador naranja:** avanzáis **2** casillas.
 - Al desplegar el tren de aterrizaje y los flaps, los marcadores se desplazan y cambian estos umbrales.
 
-### 3. 📡 Radio *(Tráfico aéreo)*
+### 3. Radio *(Tráfico aéreo)*
 - El **Piloto** tiene 1 casilla de Radio y el **Copiloto** tiene 2.
 - Colocar un dado de valor `X` permite **retirar 1 ficha de avión (tráfico)** situada a `X` casillas por delante de vuestra posición actual (contando la propia casilla como 1).
 - Si hay un avión en vuestra casilla cuando avanzáis hacia ella (o intentáis pasar por ella), **chocáis y perdéis inmediatamente**.
 
-### 4. 🛞 Tren de aterrizaje *(Solo Piloto)*
+### 4. Tren de aterrizaje *(Solo Piloto)*
 - 3 interruptores que requieren valores concretos (agrupados en `1–2`, `3–4` y `5–6`).
 - Cada vez que activas uno:
   - Deslizas el interruptor para mostrar la luz verde.
   - Avanzas el **marcador azul** de la barra aerodinámica.
 - **Obligatorio:** los 3 deben estar desplegados antes de aterrizar.
 
-### 5. 🪽 Flaps *(Solo Copiloto)*
+### 5. Flaps *(Solo Copiloto)*
 - 4 interruptores que **deben desplegarse en orden** (del primero al último).
 - Cada uno pide un rango de dado concreto (`1–2`, `2–3`, `4–5`, `5–6` según el panel).
 - Cada vez que activas uno:
@@ -114,12 +114,12 @@ Cuando todos los dados están colocados:
   - Avanzas el **marcador naranja** de la barra aerodinámica.
 - **Obligatorio:** los 4 deben estar desplegados antes de aterrizar.
 
-### 6. 🛑 Frenos *(Solo Piloto)*
+### 6. Frenos *(Solo Piloto)*
 - 3 interruptores que **deben activarse en orden**, con los valores **2, 4 y 6**.
 - Cada interruptor activado avanza el **marcador rojo** de la barra de frenado.
 - En la ronda final de aterrizaje, la **velocidad** de los motores debe ser **igual o menor** al nivel de frenos activado.
 
-### 7. ☕ Concentración / Café *(Ambos)*
+### 7. Concentración / Café *(Ambos)*
 - Permite colocar un dado de **cualquier valor** en una casilla de café disponible.
 - A cambio, ganáis **1 ficha de Café** (máximo 3 en reserva).
 

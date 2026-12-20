@@ -1,9 +1,9 @@
 // Hardened Peer-to-Peer WebRTC multiplayer layer (PeerJS)
-// Features:
 // - Multi-STUN ICE servers (Google + Cloudflare) for global connectivity
-// - Heartbeat ping/pong every 5s to detect silent network drops
-// - Sequence numbers & deduplication to reject duplicate packets
-// - Automatic guest reconnection with exponential backoff
+// - Client session token so a reconnecting partner seamlessly replaces a stale socket on Host
+// - Per-connection sequence tracking & deduplication (safe across reconnects)
+// - Outgoing message queue during brief reconnect blips
+// - Heartbeat ping/pong every 4s with stale timeout detection
 // - Graceful cleanup on tab close
 
 const ROOM_PREFIX = 'juegacontupareja-v2-';
@@ -12,9 +12,23 @@ const ICE_CONFIG = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' },
   ],
 };
+
+function getSessionClientId() {
+  try {
+    let id = sessionStorage.getItem('jcp_client_id');
+    if (!id) {
+      id = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      sessionStorage.setItem('jcp_client_id', id);
+    }
+    return id;
+  } catch {
+    return `c-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
 
 export function randomRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -38,15 +52,19 @@ export class NetManager {
     this.roomCode = null;
     this.connected = false;
     this.myName = 'Jugador';
-    this._seq = 0;
-    this._lastSeenSeq = -1;
+    this.clientId = getSessionClientId();
+    this._guestClientId = null;
     this._hbTimer = null;
     this._lastPongAt = 0;
     this._retryTimer = null;
     this._retryCount = 0;
     this._manualClose = false;
+    this._outbox = [];
 
-    this._onUnload = () => this.destroy();
+    this._onUnload = () => {
+      this._rawSend({ type: '__bye' });
+      this.destroy();
+    };
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeunload', this._onUnload);
     }
@@ -75,8 +93,9 @@ export class NetManager {
     this.mode = 'local';
     this.roomCode = null;
     this.connected = false;
-    this._lastSeenSeq = -1;
+    this._guestClientId = null;
     this._retryCount = 0;
+    this._outbox = [];
   }
 
   ensurePeerLib() {
@@ -115,13 +134,26 @@ export class NetManager {
         done(resolve, code);
       });
 
-      peer.on('connection', (conn) => {
-        if (this.conn && this.conn.open) {
-          conn.close();
+      peer.on('connection', (incoming) => {
+        const incomingClient = incoming.metadata?.clientId || null;
+        const isSameGuestReconnecting = incomingClient && this._guestClientId && incomingClient === this._guestClientId;
+        const isCurrentStale = this.conn && (!this.conn.open || (Date.now() - this._lastPongAt > 11000));
+
+        if (this.conn && this.conn.open && !isSameGuestReconnecting && !isCurrentStale) {
+          incoming.on('open', () => {
+            try { incoming.send({ type: '__busy' }); } catch {}
+            setTimeout(() => { try { incoming.close(); } catch {} }, 150);
+          });
           return;
         }
-        this.conn = conn;
-        this._wireConn(conn, this.myName);
+
+        // Replace stale or reconnecting socket cleanly
+        if (this.conn && this.conn !== incoming) {
+          try { this.conn.removeAllListeners?.(); this.conn.close(); } catch {}
+        }
+        this._guestClientId = incomingClient || this._guestClientId;
+        this.conn = incoming;
+        this._wireConn(incoming, this.myName);
       });
 
       peer.on('disconnected', () => {
@@ -174,7 +206,11 @@ export class NetManager {
       }, 15000);
 
       peer.on('open', () => {
-        const conn = peer.connect(ROOM_PREFIX + code, { reliable: true, serialization: 'json' });
+        const conn = peer.connect(ROOM_PREFIX + code, {
+          reliable: true,
+          serialization: 'json',
+          metadata: { clientId: this.clientId },
+        });
         this.conn = conn;
 
         conn.on('open', () => {
@@ -189,6 +225,11 @@ export class NetManager {
         });
       });
 
+      peer.on('disconnected', () => {
+        if (this._manualClose) return;
+        try { peer.reconnect(); } catch {}
+      });
+
       peer.on('error', () => {
         if (rejectOnFail) done(reject, new Error(`No se pudo conectar a la sala ${code}.`));
         else this._scheduleReconnect(code);
@@ -198,13 +239,13 @@ export class NetManager {
 
   _scheduleReconnect(code) {
     if (this._manualClose || this.mode !== 'guest') return;
-    if (this._retryCount >= 3) {
+    if (this._retryCount >= 4) {
       this.handlers.onError?.('Se perdió la conexión con la sala tras varios intentos.');
       this.handlers.onStatus?.('offline', code);
       return;
     }
     this._retryCount += 1;
-    const delay = 1500 * this._retryCount;
+    const delay = 1200 * this._retryCount;
     this.handlers.onStatus?.('waiting', code);
     this._retryTimer = setTimeout(() => {
       if (this._manualClose) return;
@@ -214,31 +255,46 @@ export class NetManager {
   }
 
   _startHeartbeat() {
-    this._clearTimers();
+    if (this._hbTimer) clearInterval(this._hbTimer);
     this._lastPongAt = Date.now();
     this._hbTimer = setInterval(() => {
       if (!this.conn || !this.conn.open) return;
-      if (Date.now() - this._lastPongAt > 20000) {
+      if (Date.now() - this._lastPongAt > 18000) {
         try { this.conn.close(); } catch {}
         return;
       }
       this._rawSend({ type: '__ping', ts: Date.now() });
-    }, 5000);
+    }, 4000);
   }
 
   _rawSend(obj) {
     try {
-      if (this.conn && this.conn.open) this.conn.send(obj);
+      if (this.conn && this.conn.open) {
+        this.conn.send(obj);
+        return true;
+      }
     } catch {}
+    return false;
+  }
+
+  _flushOutbox() {
+    if (!this.conn || !this.conn.open || !this._outbox.length) return;
+    const pending = [...this._outbox];
+    this._outbox = [];
+    for (const msg of pending) this.send(msg);
   }
 
   _wireConn(conn, myName, alreadyOpen = false) {
+    conn._txSeq = 0;
+    conn._rxSeq = 0;
+
     const onOpen = () => {
+      if (this.conn !== conn) return;
       this.connected = true;
-      this._lastSeenSeq = -1;
       this._startHeartbeat();
       this.handlers.onStatus?.('online', this.roomCode);
-      this.send({ type: 'hello', name: myName });
+      this.send({ type: 'hello', name: myName, clientId: this.clientId });
+      this._flushOutbox();
       this.handlers.onPeerJoin?.();
     };
 
@@ -246,7 +302,19 @@ export class NetManager {
     else conn.on('open', onOpen);
 
     conn.on('data', (raw) => {
+      if (this.conn !== conn) return;
       if (!raw || typeof raw !== 'object') return;
+      if (raw.type === '__busy') {
+        this._manualClose = true;
+        this.handlers.onError?.('Esa sala ya tiene 2 jugadores conectados.');
+        this.destroy();
+        this.handlers.onStatus?.('local', null);
+        return;
+      }
+      if (raw.type === '__bye') {
+        try { conn.close(); } catch {}
+        return;
+      }
       if (raw.type === '__ping') {
         this._rawSend({ type: '__pong', ts: raw.ts });
         return;
@@ -257,13 +325,17 @@ export class NetManager {
       }
       this._lastPongAt = Date.now();
       if (typeof raw._seq === 'number') {
-        if (raw._seq <= this._lastSeenSeq) return; // deduplicate stale/duplicate packets
-        this._lastSeenSeq = raw._seq;
+        if (raw._seq <= conn._rxSeq) return; // deduplicate per-connection
+        conn._rxSeq = raw._seq;
+      }
+      if (raw.type === 'hello' && raw.clientId && this.mode === 'host') {
+        this._guestClientId = raw.clientId;
       }
       this.handlers.onMessage?.(raw);
     });
 
     conn.on('close', () => {
+      if (this.conn !== conn) return; // ignored if already replaced by fresh reconnect
       this.connected = false;
       this._clearTimers();
       this.handlers.onPeerLeave?.();
@@ -277,9 +349,13 @@ export class NetManager {
 
   send(payload) {
     if (!payload || typeof payload !== 'object') return false;
-    if (!this.conn || !this.conn.open) return false;
-    this._seq += 1;
-    this._rawSend({ ...payload, _seq: this._seq });
-    return true;
+    if (!this.conn || !this.conn.open) {
+      if (this.mode !== 'local' && !this._manualClose && this._outbox.length < 16) {
+        this._outbox.push(payload);
+      }
+      return false;
+    }
+    this.conn._txSeq = (this.conn._txSeq || 0) + 1;
+    return this._rawSend({ ...payload, _seq: this.conn._txSeq });
   }
 }

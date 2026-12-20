@@ -1,0 +1,82 @@
+// Shared security, sanitization, and online state-redaction helpers
+
+export function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[c]));
+}
+
+export function cleanText(s, maxLen = 60, fallback = '') {
+  const trimmed = String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+  return trimmed || fallback;
+}
+
+export function uid() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Redacts hidden information from authoritative host state before sending to a specific player
+ * over WebRTC (or rendering against Bot) so opponent dice, secret Ito numbers, face-down reserved
+ * cards, hidden Stratego pieces, and opponent hand/deck are never exposed.
+ */
+export function redactStateForPlayer(gameId, rawState, viewerIndex) {
+  if (!rawState) return rawState;
+  const s = structuredClone(rawState);
+  const other = 1 - viewerIndex;
+
+  if (gameId === 'citaSorpresa') {
+    if (s.phase === 'discuss') {
+      s.dice = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    } else if (s.phase === 'place') {
+      s.dice[other] = s.dice[other].map((val, i) => (s.used[other][i] ? val : 0));
+    }
+    s.localReveal = [false, false];
+  } else if (gameId === 'ito') {
+    if (s.phase === 'clues') {
+      s.hands[other] = s.hands[other].map((c) => ({ ...c, num: 0 }));
+    } else if (s.phase === 'order') {
+      s.hands[other] = s.hands[other].map((c) => ({ ...c, num: 0 }));
+      s.timeline = s.timeline.map((c) => ({ ...c, num: 0 }));
+    } else if (s.phase === 'reveal') {
+      s.hands[other] = s.hands[other].map((c) => ({ ...c, num: 0 }));
+      s.timeline = s.timeline.map((c, idx) =>
+        idx < s.revealedCount ? c : { ...c, num: 0 }
+      );
+    }
+  } else if (gameId === 'ladronesManta') {
+    if (s.status !== 'finished' && Array.isArray(s.players?.[other]?.reserved)) {
+      s.players[other].reserved = s.players[other].reserved.map((c) => ({
+        id: c.id,
+        tier: c.tier,
+        hidden: true,
+      }));
+    }
+  } else if (gameId === 'pulpos') {
+    if (s.status !== 'finished') {
+      for (let y = 0; y < s.board.length; y++) {
+        for (let x = 0; x < s.board[y].length; x++) {
+          const p = s.board[y][x];
+          if (p && p.owner === other && !p.revealed) {
+            s.board[y][x] = { id: p.id, owner: p.owner, type: '?', revealed: false };
+          }
+        }
+      }
+    }
+    s.localReveal = [false, false];
+  } else if (gameId === 'guerraRebajas') {
+    if (s.status !== 'finished') {
+      s.hands[other] = s.hands[other].map(() => 0);
+      s.decks = [
+        s.decks[0].map(() => 0),
+        s.decks[1].map(() => 0),
+      ];
+    }
+  }
+
+  return s;
+}

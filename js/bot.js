@@ -1,12 +1,29 @@
-// Smart lightweight AI bot (Player 1) for all 4 games
+// Smart, fair AI bot (Player 1) for all 6 official-rules games (zero cheating on hidden info)
 
-import { normalizeCells, rotateCells, flipCells } from './games/nuestroPiso.js';
-import { getLegalMoves as getPulposMoves } from './games/pulpos.js';
-import { getLegalPlacements as getRebajasMoves, REGIONS as REBAJAS_REGIONS } from './games/guerraRebajas.js';
+import {
+  getBlueMarker,
+  getOrangeMarker,
+  getBrakeLevel,
+  mustPlayMandatoryOnly,
+} from './games/citaSorpresa.js?v=17';
+import { normalizeCells, rotateCells, flipCells } from './games/nuestroPiso.js?v=17';
+import { canAfford, hasEmptyBoardCell, totalTokens } from './games/ladronesManta.js?v=17';
+import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js?v=17';
+import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js?v=17';
 
-const COLORS = ['red', 'blue', 'green', 'white', 'black'];
+// ---- 1. Cita Sorpresa (Flow / Player 1) ----
+function maxSafeMoveSteps(s) {
+  let safe = 0;
+  for (let step = 1; step <= 2; step++) {
+    const prevDist = s.distance - (step - 1);
+    const nextDist = s.distance - step;
+    if (nextDist < 0) break;
+    if (s.obstacles[prevDist] > 0 || s.obstacles[nextDist] > 0) break;
+    safe = step;
+  }
+  return safe;
+}
 
-// ---- Cita Sorpresa (Flow / Player 1) ----
 export function pickCitaSorpresaAction(s) {
   if (s.phase === 'discuss') return { type: 'rollDice' };
   if (s.phase !== 'place' || s.turn !== 1) return null;
@@ -16,85 +33,285 @@ export function pickCitaSorpresaAction(s) {
     .filter(d => !s.used[1][d.i]);
   if (!avail.length) return null;
 
-  // 1. Axis (if P1 hasn't placed) — try to match P0 or reduce tilt toward 0
-  if (s.slots.axisP1 === null) {
-    const target = s.slots.axisP0 !== null ? Math.max(1, Math.min(6, s.slots.axisP0 - s.axis)) : 3;
-    const best = [...avail].sort((a, b) => Math.abs(a.val - target) - Math.abs(b.val - target))[0];
-    if (s.slots.axisP0 !== null || avail.length <= 2) {
+  const mandatoryOnly = mustPlayMandatoryOnly(s, 1);
+
+  // Helper to choose best Axis die (and optionally use Coffee to prevent crash or nail 0 on round 7)
+  if (s.slots.axisP1 === null && (mandatoryOnly || s.slots.axisP0 !== null)) {
+    const refP0 = s.slots.axisP0 ?? 3;
+    const ideal = Math.max(1, Math.min(6, refP0 - s.axis));
+    const best = [...avail].sort((a, b) => Math.abs(a.val - ideal) - Math.abs(b.val - ideal))[0];
+    if (s.slots.axisP0 !== null) {
+      const resultingAxis = s.axis + (best.val - s.slots.axisP0);
+      const mustFix = Math.abs(resultingAxis) >= 3 || (s.round === 7 && resultingAxis !== 0);
+      if (mustFix && s.coffee > 0) {
+        const delta = best.val < ideal ? 1 : -1;
+        const nextVal = best.val + delta;
+        if (nextVal >= 1 && nextVal <= 6) {
+          return { type: 'coffeeMod', dieIndex: best.i, delta };
+        }
+      }
+      return { type: 'place', dieIndex: best.i, slot: 'axis' };
+    }
+    if (mandatoryOnly) {
       return { type: 'place', dieIndex: best.i, slot: 'axis' };
     }
   }
 
-  // 2. Radio — clear an obstacle if any die matches exact distance
-  if (s.slots.radioP1.some(v => !v)) {
-    for (const d of avail) {
-      const targetDist = s.distance - (d.val - 1);
-      if (targetDist >= 0 && targetDist < s.obstacles.length && s.obstacles[targetDist] > 0) {
-        return { type: 'place', dieIndex: d.i, slot: 'radio' };
+  // Helper to choose safe Engine die when mandatoryOnly or late in round
+  const pickSmartEngine = () => {
+    const blue = getBlueMarker(s.slots.look);
+    const orange = getOrangeMarker(s.slots.prep);
+    const brake = getBrakeLevel(s.slots.calm);
+    const p0Eng = s.slots.engP0 ?? 3;
+    const safeSteps = maxSafeMoveSteps(s);
+
+    const scoreEngineDie = (val) => {
+      const sum = p0Eng + val;
+      if (s.round === 7) {
+        return sum <= brake ? 100 - (brake - sum) : -50 - (sum - brake) * 10;
       }
+      const move = sum <= blue ? 0 : sum <= orange ? 1 : 2;
+      if (move > safeSteps) return -100 - (move - safeSteps) * 40;
+      // Prefer advancing as much as safely allowed while leaving room for remaining rounds
+      return move * 25 - Math.abs(val - 3);
+    };
+
+    const ranked = [...avail].sort((a, b) => scoreEngineDie(b.val) - scoreEngineDie(a.val));
+    const top = ranked[0];
+    if (scoreEngineDie(top.val) < -40 && s.coffee > 0 && top.val > 1) {
+      return { type: 'coffeeMod', dieIndex: top.i, delta: -1 };
+    }
+    return { type: 'place', dieIndex: top.i, slot: 'engine' };
+  };
+
+  if (mandatoryOnly) {
+    if (s.slots.engP1 === null) return pickSmartEngine();
+    if (s.slots.axisP1 === null) return { type: 'place', dieIndex: avail[0].i, slot: 'axis' };
+  }
+
+  // Optional 1: Radio — clear nearest obstacles ahead!
+  if (s.slots.radioP1.some(v => !v)) {
+    const radioHits = avail
+      .map(d => ({ ...d, dist: s.distance - (d.val - 1) }))
+      .filter(d => d.dist >= 0 && d.dist < s.obstacles.length && s.obstacles[d.dist] > 0)
+      .sort((a, b) => b.dist - a.dist); // clear closest to current position first
+    if (radioHits.length) {
+      return { type: 'place', dieIndex: radioHits[0].i, slot: 'radio' };
     }
   }
 
-  // 3. Prep (sequential 4 switches)
+  // Optional 2: Sequential Prep switches (4 total)
   const nextPrep = s.slots.prep.findIndex(v => !v);
   if (nextPrep >= 0) {
-    const matchFn = (idx, v) =>
+    const matchPrep = (idx, v) =>
       (idx === 0 && (v === 1 || v === 2)) ||
       (idx === 1 && (v === 2 || v === 3)) ||
       (idx === 2 && (v === 4 || v === 5)) ||
       (idx === 3 && (v === 5 || v === 6));
-    const found = avail.find(d => matchFn(nextPrep, d.val));
+    const found = avail.find(d => matchPrep(nextPrep, d.val));
     if (found) return { type: 'place', dieIndex: found.i, slot: 'prep' };
   }
 
-  // 4. Engine (mandatory)
-  if (s.slots.engP1 === null) {
-    const sorted = [...avail].sort((a, b) => b.val - a.val);
-    const chosen = s.round === 7 ? sorted[sorted.length - 1] : sorted[0];
-    return { type: 'place', dieIndex: chosen.i, slot: 'engine' };
+  // Mandatory Engine if still open
+  if (s.slots.engP1 === null) return pickSmartEngine();
+
+  // Mandatory Axis if still open
+  if (s.slots.axisP1 === null) {
+    const best = [...avail].sort((a, b) => Math.abs(a.val - 3.5) - Math.abs(b.val - 3.5))[0];
+    return { type: 'place', dieIndex: best.i, slot: 'axis' };
   }
 
-  // 5. Fallback: axis if still open, coffee, or radio
-  if (s.slots.axisP1 === null) return { type: 'place', dieIndex: avail[0].i, slot: 'axis' };
-  if (s.slots.coffeeSlots.some(x => !x)) return { type: 'place', dieIndex: avail[0].i, slot: 'coffee' };
-  if (s.slots.radioP1.some(v => !v)) return { type: 'place', dieIndex: avail[0].i, slot: 'radio' };
+  // Optional 3: Brew Coffee if below 3
+  if (s.coffee < 3 && s.slots.coffeeSlots.some(x => !x)) {
+    return { type: 'place', dieIndex: avail[0].i, slot: 'coffee' };
+  }
+  if (s.slots.coffeeSlots.some(x => !x)) {
+    return { type: 'place', dieIndex: avail[0].i, slot: 'coffee' };
+  }
+  if (s.slots.radioP1.some(v => !v)) {
+    return { type: 'place', dieIndex: avail[0].i, slot: 'radio' };
+  }
   return null;
 }
 
-// ---- Mentes en Sintonía (Ito) — respuestas reales por tema ----
+// ---- 2. Mentes en Sintonía (Ito) — 10 respuestas graduadas por tema sin duplicados ----
 const ITO_THEME_CLUES = {
-  0: ['Un trozo de papel mojado', 'Unas gafas de sol rotas', 'Una almohada', 'Una cuerda larga', 'Un mechero con gas', 'Un filtro de agua potable'], // isla desierta
-  1: ['No me apetecía salir', 'No encontraba la llave', 'Había un poco de tráfico', 'Se me averió el transporte', 'Me quedé en el ascensor', 'Ayudé a una urgencia real'], // excusas
-  2: ['Limpiar el horno', 'Ver las noticias de ayer', 'Hacer la compra', 'Peli y palomitas', 'Cenar casero con manta', 'Escapada con chimenea y vino'], // domingo lluvioso
-  3: ['Responder en 5 minutos', 'Tardar una hora normal', 'Leerlo y seguir cocinando', 'Dejar en visto medio día', 'Ignorar 3 días seguidos', 'Bloquear sin decir nada'], // dejar en visto
-  4: ['Hacer burbujas pequeñas', 'No olvidar las llaves', 'Hablar con plantas', 'Leer la mente un segundo', 'Teletransportarte', 'Parar el tiempo'], // superpoderes
-  5: ['Acelgas sin sal', 'Sopa fría de sobre', 'Tostada con mantequilla', 'Pasta casera rica', 'Pizza recién hecha', 'Tu comida favorita de la infancia'], // comidas
-  6: ['Un polígono industrial', 'Un pueblo sin cobertura', 'Una ciudad cercana', 'Un finde de montaña', 'Una isla mediterránea', 'Japón o Bali todo incluido'], // escapadas
-  7: ['Un bostezo suave', 'Tropezar solo en la calle', 'Saludar al que no era', 'Cantar mal sin saberlo', 'Equivocarse de nombre en una cita', 'Caerse delante de todo el mundo'], // vergüenza ajena
-  8: ['Un bolígrafo sin tinta', 'Unos calcetines sueltos', 'Una taza con frase', 'Un libro muy elegido', 'Una cena sorpresa', 'Un viaje con todo preparado'], // regalos
-  9: ['Ruido blanco de lluvia', 'Un tema lento desconocido', 'Pop normal de radio', 'Clásico de los 2000', 'Himno que todos saben', 'La canción que os sabéis de memoria'], // canciones
-  10: ['Un cachorro dormido', 'Un pato tranquilo', 'Un mapache curioso', 'Un jabalí enfadado', 'Un lobo de noche', 'Un oso pardo delante de ti'], // animal aterrador
-  11: ['Un jarrón roto', 'Un imán de nevera', 'Una lámpara bonita', 'Un buen colchón', 'La cafetera de cada mañana', 'Agua caliente y calefacción'], // objetos casa
+  0: [
+    'Un ticket de parking caducado',
+    'Un zapato de tacón suelto',
+    'Unas gafas de sol sin cristal',
+    'Un cojín pequeño de sofá',
+    'Una sombrilla de playa',
+    'Una cuerda larga resistente',
+    'Una lona impermeable grande',
+    'Una navaja multiusos',
+    'Un mechero lleno de gas',
+    'Potabilizador de agua y botiquín',
+  ],
+  1: [
+    'No tenía ganas de levantarme',
+    'Me quedé mirando vídeos',
+    'No encontraba mis calcetines',
+    'Salí cinco minutos tarde de casa',
+    'Había cola en la cafetería',
+    'Un atasco largo en la avenida',
+    'Se averió el metro a mitad de línea',
+    'Me quedé encerrado en el ascensor',
+    'Tuve una avería de agua en casa',
+    'Ayudé en una urgencia médica en la calle',
+  ],
+  2: [
+    'Limpiar los cristales por fuera',
+    'Ordenar facturas antiguas',
+    'Planchar toda la ropa acumulada',
+    'Salir a hacer recados rápidos',
+    'Echar una siesta corta',
+    'Jugar unas partidas de mesa en casa',
+    'Merienda caliente viendo llover',
+    'Peli buena con manta y palomitas',
+    'Cocinar juntos vuestra cena favorita',
+    'Cabaña rural con chimenea y jacuzzi',
+  ],
+  3: [
+    'Tardar dos minutos en contestar',
+    'Responder al terminar de ducharse',
+    'Contestar a la hora de comer',
+    'Leerlo en el trabajo y olvidar responder',
+    'Dejar en visto toda la tarde',
+    'Contestar al día siguiente con un ok',
+    'Ignorar un mensaje importante dos días',
+    'Dejar en visto en pleno aniversario',
+    'Desaparecer una semana entera',
+    'Dejar en visto y bloquear sin explicación',
+  ],
+  4: [
+    'Mover las orejas un milímetro',
+    'Enfriar un poco la sopa soplando',
+    'Saber siempre dónde están las llaves',
+    'Doblar sábanas bajeras a la primera',
+    'Hablar con perros y gatos',
+    'No necesitar dormir nunca',
+    'Volar a velocidad de avión',
+    'Hablar todos los idiomas del mundo',
+    'Teletransportarse al instante',
+    'Controlar y viajar en el tiempo',
+  ],
+  5: [
+    'Lechuga tibia sin aliñar',
+    'Tortita de arroz seca',
+    'Sopa aguada de máquina',
+    'Un yogur natural normal',
+    'Tostada crujiente con aceite',
+    'Bocadillo caliente recién hecho',
+    'Plato de pasta casera con queso',
+    'Pizza artesanal recién salida del horno',
+    'Croquetas caseras y postre de chocolate',
+    'Tu plato favorito hecho con cariño',
+  ],
+  6: [
+    'Una rotonda sin sombra',
+    'Un polígono industrial cerrado',
+    'El barrio de al lado lloviendo',
+    'Un área de servicio de autopista',
+    'Un pueblo tranquilo a media hora',
+    'Una ciudad bonita con buen tapeo',
+    'Hotel con encanto frente al mar',
+    'Ruta por la montaña con spa',
+    'Cala escondida en Baleares o Italia',
+    'Viaje soñado con vuelos y todo pagado',
+  ],
+  7: [
+    'Carraspear bajito en una sala',
+    'Tropezar un poco tú solo sin que nadie mire',
+    'Empujar una puerta que ponía tirar',
+    'Saludar con la mano a quien saludaba a otro',
+    'Llamar mamá o papá al jefe sin querer',
+    'Que te suene el móvil a tope en el teatro',
+    'Enviar una captura a la persona de la captura',
+    'Cantar fatal creyendo que tenías el micro apagado',
+    'Equivocarse de nombre en plena primera cita',
+    'Tropezar con la tarta en medio de una boda',
+  ],
+  8: [
+    'Un recibo arrugado del bolsillo',
+    'Un bolígrafo de propaganda gastado',
+    'Un paquete de chicles empezado',
+    'Unos calcetines básicos del súper',
+    'Una vela aromática sencilla',
+    'Una planta bonita con nota escrita',
+    'Un libro elegido pensando en ti',
+    'Una cena sorpresa en tu sitio favorito',
+    'Entradas en primera fila para tu artista',
+    'Escapada sorpresa de fin de semana completo',
+  ],
+  9: [
+    'Sonido de estática de radio',
+    'Música de espera telefónica',
+    'Una balada instrumental muy lenta',
+    'Canción desconocida de fondo',
+    'Tema pop agradable de cafetería',
+    'Éxito veraniego pegadizo',
+    'Clásico de los 2000 que anima el viaje',
+    'Temazo de rock con estribillo épico',
+    'Himno que todo el coche canta a coro',
+    'Vuestra canción favorita a todo volumen',
+  ],
+  10: [
+    'Una mariposa posada en una flor',
+    'Un pollito recién nacido',
+    'Un conejo pequeño comiendo trébol',
+    'Un gato callejero mirándote fijo',
+    'Un ganso corriendo hacia ti',
+    'Un mapache abriendo tu mochila de noche',
+    'Un jabalí grande en mitad del sendero',
+    'Una serpiente venenosa a un metro',
+    'Una manada de lobos en el bosque',
+    'Un oso pardo gigante a dos pasos',
+  ],
+  11: [
+    'Una caja de cartón vacía',
+    'Un cenicero roto sin usar',
+    'Un figurín decorativo polvoriento',
+    'Una alfombra pequeña de entrada',
+    'Un espejo grande de pared',
+    'Una buena lámpara de lectura',
+    'Una cafetera lista cada mañana',
+    'Internet rápido y enchufes cerca',
+    'Un colchón cómodo y buena ducha caliente',
+    'Nevera llena, agua potable y calefacción',
+  ],
 };
 
-export function getItoBotClue(num, themeIdx = 0) {
+export function getItoBotClue(num, themeIdx = 0, alreadyUsed = new Set()) {
   const list = ITO_THEME_CLUES[themeIdx] || ITO_THEME_CLUES[0];
-  if (num <= 16) return list[0];
-  if (num <= 33) return list[1];
-  if (num <= 50) return list[2];
-  if (num <= 68) return list[3];
-  if (num <= 85) return list[4];
-  return list[5];
+  const idealBucket = Math.min(list.length - 1, Math.max(0, Math.floor((num - 1) / 10)));
+  if (!alreadyUsed.has(list[idealBucket])) return list[idealBucket];
+
+  // Search nearest unused bucket in direction matching offset within decile
+  for (let delta = 1; delta < list.length; delta++) {
+    const up = idealBucket + delta;
+    const down = idealBucket - delta;
+    if (num % 10 >= 5) {
+      if (up < list.length && !alreadyUsed.has(list[up])) return list[up];
+      if (down >= 0 && !alreadyUsed.has(list[down])) return list[down];
+    } else {
+      if (down >= 0 && !alreadyUsed.has(list[down])) return list[down];
+      if (up < list.length && !alreadyUsed.has(list[up])) return list[up];
+    }
+  }
+  return list[idealBucket];
 }
 
 export function pickItoBotAction(s) {
   if (s.phase !== 'clues') return null;
-  const missing = s.hands[1].find(c => !c.clue);
+  // Fill bot cards in ascending order so tie-breaking buckets preserve true order!
+  const missing = [...s.hands[1]].filter(c => !c.clue).sort((a, b) => a.num - b.num)[0];
   if (!missing) return null;
-  return { type: 'saveClue', cardId: missing.id, clue: getItoBotClue(missing.num, s.themeIdx) };
+  const used = new Set(s.hands[1].filter(c => c.clue).map(c => c.clue));
+  return { type: 'saveClue', cardId: missing.id, clue: getItoBotClue(missing.num, s.themeIdx, used) };
 }
 
-// ---- Colcha de Parches (Patchwork) ----
+// ---- 3. Nuestro Piso (Patchwork) ----
 function canFit(board, cells, gx, gy) {
   const n = board.length;
   return cells.every(([dx, dy]) => {
@@ -103,147 +320,279 @@ function canFit(board, cells, gx, gy) {
   });
 }
 
+function allOrientations(baseCells) {
+  const out = [];
+  const seen = new Set();
+  let cur = normalizeCells(baseCells);
+  for (let f = 0; f < 2; f++) {
+    for (let r = 0; r < 4; r++) {
+      const k = cur.map(([x, y]) => `${x},${y}`).sort().join('|');
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(cur);
+      }
+      cur = rotateCells(cur);
+    }
+    cur = flipCells(cur);
+  }
+  return out;
+}
+
 export function pickNuestroPisoAction(s) {
   if (s.status !== 'playing') return null;
   const active = s.pos[0] <= s.pos[1] ? 0 : 1;
   if (active !== 1) return null;
 
+  const board = s.boards[1];
+  const n = board.length;
+  const remainingPaydays = [5, 11, 17, 23, 29, 35, 41, 47, 53].filter(m => m > s.pos[1]).length;
   const offers = s.shop.slice(0, 3);
   let best = null;
   let bestScore = -999;
 
   offers.forEach((item, idx) => {
     if (s.money[1] < item.cost) return;
-    let shapes = [normalizeCells(item.cells)];
-    shapes.push(rotateCells(shapes[0]));
-    shapes.push(flipCells(shapes[0]));
-    for (const cells of shapes) {
-      for (let y = 0; y < s.boards[1].length; y++) {
-        for (let x = 0; x < s.boards[1].length; x++) {
-          if (canFit(s.boards[1], cells, x, y)) {
-            const val = cells.length * 3 + item.income * 4 - item.cost * 0.6 - item.time * 0.4;
-            if (val > bestScore) {
-              bestScore = val;
-              best = { type: 'buy', marketIndex: idx, cells, gx: x, gy: y };
-            }
+    const baseVal = item.cells.length * 2 + item.income * remainingPaydays - item.cost - item.time * 0.65;
+    for (const cells of allOrientations(item.cells)) {
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          if (!canFit(board, cells, x, y)) continue;
+          // Reward touching borders or already filled cells to minimize holes
+          let touching = 0;
+          for (const [dx, dy] of cells) {
+            const px = x + dx, py = y + dy;
+            if (px === 0 || py === 0 || px === n - 1 || py === n - 1) touching += 0.35;
+            if (px > 0 && board[py][px - 1]) touching += 0.4;
+            if (py > 0 && board[py - 1][px]) touching += 0.4;
+          }
+          const score = baseVal + touching;
+          if (score > bestScore) {
+            bestScore = score;
+            best = { type: 'buy', marketIndex: idx, cells, gx: x, gy: y };
           }
         }
       }
     }
   });
 
-  if (best) return best;
+  if (best && bestScore > -1.5) return best;
   return { type: 'pass' };
 }
 
-// ---- Ladrones de Manta (Splendor Duel) ----
-function totalGems(p) {
-  return Object.values(p.gems).reduce((a, b) => a + b, 0);
-}
-
-function canAfford(p, card) {
-  let wild = 0;
-  for (const [c, amt] of Object.entries(card.cost)) {
-    const disc = c === 'calor' ? 0 : (p.bonus[c] || 0);
-    const net = Math.max(0, amt - disc);
-    if ((p.gems[c] || 0) < net) wild += net - (p.gems[c] || 0);
-  }
-  return (p.gems.edredon || 0) >= wild;
-}
-
+// ---- 4. Ladrones de Manta (Splendor Duel) ----
 export function pickLadronesAction(s) {
   if (s.status !== 'playing' || s.turn !== 1) return null;
   const me = s.players[1];
 
-  for (const tier of [3, 2, 1]) {
-    for (let i = 0; i < s.market[tier].length; i++) {
-      if (canAfford(me, s.market[tier][i])) {
-        return { type: 'buyCard', tier, index: i };
+  // 1. Buy affordable reserved card
+  if (Array.isArray(me.reserved)) {
+    for (let i = 0; i < me.reserved.length; i++) {
+      if (canAfford(me, me.reserved[i])) {
+        return { type: 'buyReserved', index: i };
       }
     }
   }
 
-  const room = 10 - totalGems(me);
+  // 2. Buy best affordable market card
+  let bestBuy = null;
+  let bestBuyScore = -1;
+  for (const tier of [3, 2, 1]) {
+    for (let i = 0; i < s.market[tier].length; i++) {
+      const c = s.market[tier][i];
+      if (!canAfford(me, c)) continue;
+      const sc = c.pts * 4 + c.crowns * 3.5 + (c.ability ? 2.5 : 0) + tier;
+      if (sc > bestBuyScore) {
+        bestBuyScore = sc;
+        bestBuy = { type: 'buyCard', tier, index: i };
+      }
+    }
+  }
+  if (bestBuy) return bestBuy;
+
+  const room = 10 - totalTokens(me);
+
+  // 3. Spend a Scroll (free action!) if we have room and there is a useful non-edredon token
+  if (me.scrolls > 0 && room >= 2) {
+    for (let y = 0; y < 5; y++) {
+      for (let x = 0; x < 5; x++) {
+        const g = s.board[y][x];
+        if (g && g !== 'edredon') {
+          return { type: 'useScroll', x, y };
+        }
+      }
+    }
+  }
+
+  // 4. Take best straight line of up to 3 tokens
   if (room > 0) {
+    const needed = {};
+    for (const tier of [1, 2, 3]) {
+      for (const c of s.market[tier]) {
+        for (const [col, amt] of Object.entries(c.cost)) {
+          const disc = col === 'calor' ? 0 : (me.bonus[col] || 0);
+          const deficit = Math.max(0, amt - disc - (me.gems[col] || 0));
+          if (deficit > 0) needed[col] = (needed[col] || 0) + (4 - tier);
+        }
+      }
+    }
+
     const dirs = [[1,0],[0,1],[1,1],[1,-1]];
     let bestLine = null;
+    let bestLineScore = -999;
     for (let y = 0; y < 5; y++) {
       for (let x = 0; x < 5; x++) {
         const g = s.board[y][x];
         if (!g || g === 'edredon') continue;
         for (const [dx, dy] of dirs) {
-          const line = [[x, y]];
-          for (let k = 1; k < Math.min(3, room); k++) {
+          const line = [];
+          for (let k = 0; k < Math.min(3, room); k++) {
             const nx = x + dx * k, ny = y + dy * k;
             const ng = s.board[ny]?.[nx];
             if (!ng || ng === 'edredon') break;
             line.push([nx, ny]);
+            const toks = line.map(([lx, ly]) => s.board[ly][lx]);
+            const penalty = (toks.length === 3 && toks[0] === toks[1] && toks[1] === toks[2]) ? -1.5 : 0;
+            const val = toks.length * 4 + toks.reduce((sum, t) => sum + (needed[t] || 0.5), 0) + penalty;
+            if (val > bestLineScore) {
+              bestLineScore = val;
+              bestLine = [...line];
+            }
           }
-          if (!bestLine || line.length > bestLine.length) bestLine = line;
         }
       }
     }
+
+    // Refill first if board is super sparse (< 4 non-edredon tokens) and bag has plenty
+    if ((!bestLine || bestLine.length === 1) && s.bag.length >= 6 && hasEmptyBoardCell(s.board)) {
+      return { type: 'refill' };
+    }
     if (bestLine) return { type: 'takeGems', coords: bestLine };
+
+    // 5. If only Edredón wildcards remain (or we want a wildcard), reserve a Tier 2/3 card!
+    if ((me.reserved?.length || 0) < 3) {
+      for (let y = 0; y < 5; y++) {
+        for (let x = 0; x < 5; x++) {
+          if (s.board[y][x] === 'edredon') {
+            const tier = s.market[2].length ? 2 : 1;
+            return { type: 'reserveCard', x, y, tier, index: 0 };
+          }
+        }
+      }
+    }
   }
 
-  if (s.bag.length > 0 && room > 0) return { type: 'refill' };
+  if (s.bag.length > 0 && hasEmptyBoardCell(s.board) && room > 0) {
+    return { type: 'refill' };
+  }
   return { type: 'passTurn' };
 }
 
+// ---- 5. Pulpos (Stratego — strictly respects revealed flag, zero peeking) ----
 export function pickPulposAction(s) {
   if (s.status !== 'playing' || s.phase !== 'playing' || s.pendingBattle || s.turn !== 1) return null;
   const moves = getPulposMoves(s.board, 1);
   if (!moves.length) return null;
-  // Prefer attacking or advancing forward (larger y)
-  const attacks = moves.filter(m => m.isAttack);
-  if (attacks.length && Math.random() < 0.7) {
-    const m = attacks[Math.floor(Math.random() * attacks.length)];
-    return { type: 'move', fx: m.fx, fy: m.fy, tx: m.tx, ty: m.ty };
+
+  let bestMove = null;
+  let bestScore = -9999;
+
+  for (const m of moves) {
+    const att = s.board[m.fy][m.fx];
+    const def = s.board[m.ty][m.tx];
+    const ra = PIECE_INFO[att.type]?.rank || 0;
+    let score = (m.ty - m.fy) * 2.2 + Math.random() * 1.5;
+
+    if (def) {
+      if (def.revealed) {
+        // Only act on public revealed knowledge!
+        if (def.type === 'B') {
+          score += att.type === '3' ? 85 : -500; // Miner clears revealed bomb; others avoid!
+        } else if (att.type === '1' && def.type === '10') {
+          score += 120; // Spy assassinates revealed Marshal!
+        } else {
+          const rd = PIECE_INFO[def.type]?.rank || 0;
+          if (ra > rd) score += 40 + rd * 4;
+          else if (ra === rd) score += rd >= 7 ? 10 : -8;
+          else score -= 300; // Avoid suiciding into revealed stronger piece
+        }
+      } else {
+        // Unrevealed target: scout with Explorers (2), Miners (3), or mid-ranks (4-7); protect Spy (1)
+        if (att.type === '2') score += 26;
+        else if (att.type === '3') score += m.ty >= 8 ? 28 : 14;
+        else if (att.type === '1') score -= 25;
+        else if (ra >= 4 && ra <= 7) score += 20;
+        else score += 10;
+      }
+    } else {
+      // Non-attacking movement: advance scouts & mid pieces toward enemy lines (rows 6..9)
+      if (m.ty > m.fy) score += 6;
+      if (att.type === '1') score += m.ty > m.fy ? 3 : -2;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestMove = m;
+    }
   }
-  const forward = moves.filter(m => m.ty > m.fy);
-  const pool = forward.length ? forward : moves;
-  const m = pool[Math.floor(Math.random() * pool.length)];
-  return { type: 'move', fx: m.fx, fy: m.fy, tx: m.tx, ty: m.ty };
+
+  return bestMove
+    ? { type: 'move', fx: bestMove.fx, fy: bestMove.fy, tx: bestMove.tx, ty: bestMove.ty }
+    : null;
 }
 
+// ---- 6. Guerra de Rebajas (Toy Battle — multi-map aware) ----
 export function pickGuerraRebajasAction(s) {
   if (s.status !== 'playing' || s.turn !== 1) return null;
+  const map = getRebajasMap(s.mapId);
   const moves = getRebajasMoves(s, 1);
   if (!moves.length) {
     if (s.decks[1].length > 0 && s.hands[1].length < 6) return { type: 'draw' };
     return null;
   }
-  // 1. Instant HQ win!
+
+  // 1. Instant HQ capture!
   const hqWin = moves.find(m => m.kind === 'hq');
   if (hqWin) return { type: 'place', handIndex: hqWin.handIndex, nodeId: hqWin.nodeId };
 
-  // 2. Claim a shop region if possible
-  for (const reg of REBAJAS_REGIONS) {
+  // 2. Complete a shop region for permanent medals!
+  for (const reg of map.regions) {
     if (s.claimedRegions[reg.id] !== undefined) continue;
     const missing = reg.nodes.filter(nid => !s.board[nid] || s.board[nid].owner !== 1);
     if (missing.length === 1) {
-      const m = moves.find(mv => mv.nodeId === missing[0]);
+      const m = moves.filter(mv => mv.nodeId === missing[0]).sort((a, b) => b.val - a.val)[0];
       if (m) return { type: 'place', handIndex: m.handIndex, nodeId: m.nodeId };
     }
   }
 
-  // 3. Draw if hand is low
-  if (s.hands[1].length <= 1 && s.decks[1].length > 0 && Math.random() < 0.6) {
+  // 3. Block opponent from completing a shop region where they hold N-1 nodes!
+  for (const reg of map.regions) {
+    if (s.claimedRegions[reg.id] !== undefined) continue;
+    const oppOwned = reg.nodes.filter(nid => s.board[nid]?.owner === 0);
+    if (oppOwned.length === reg.nodes.length - 1) {
+      const openNode = reg.nodes.find(nid => s.board[nid]?.owner !== 0);
+      const block = moves.filter(mv => mv.nodeId === openNode || oppOwned.includes(mv.nodeId))
+        .sort((a, b) => b.val - a.val)[0];
+      if (block) return { type: 'place', handIndex: block.handIndex, nodeId: block.nodeId };
+    }
+  }
+
+  // 4. Draw if hand is down to 1 card and deck still has supply
+  if (s.hands[1].length <= 1 && s.decks[1].length > 0 && Math.random() < 0.65) {
     return { type: 'draw' };
   }
 
-  // 4. Prefer empty forward expansion or capturing enemy tile with smallest winning value
-  const captures = moves.filter(m => m.kind === 'capture').sort((a, b) => a.val - b.val);
-  if (captures.length && Math.random() < 0.65) {
-    return { type: 'place', handIndex: captures[0].handIndex, nodeId: captures[0].nodeId };
-  }
-  const empties = moves.filter(m => m.kind === 'empty');
-  if (empties.length) {
-    const pick = empties[Math.floor(Math.random() * empties.length)];
-    return { type: 'place', handIndex: pick.handIndex, nodeId: pick.nodeId };
-  }
-  const pick = moves[Math.floor(Math.random() * moves.length)];
-  return { type: 'place', handIndex: pick.handIndex, nodeId: pick.nodeId };
+  // 5. Score moves toward enemy HQ0 (y closer to 90) and capturing enemy tiles efficiently
+  const nodeY = Object.fromEntries(map.nodes.map(n => [n.id, n.y]));
+  const scored = moves.map(m => {
+    let sc = (nodeY[m.nodeId] || 50) * 0.35 + Math.random() * 4;
+    if (m.kind === 'capture') sc += 18 - m.val;
+    else if (m.kind === 'empty') sc += 14 + (m.val === 1 ? 5 : 0);
+    else if (m.kind === 'reinforce') sc -= 12;
+    return { m, sc };
+  }).sort((a, b) => b.sc - a.sc);
+
+  const chosen = scored[0].m;
+  return { type: 'place', handIndex: chosen.handIndex, nodeId: chosen.nodeId };
 }
 
 export function pickBotAction(gameId, state) {

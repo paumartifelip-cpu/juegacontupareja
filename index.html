@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
 <body>
@@ -62,16 +62,20 @@
       <header class="main-top">
         <div class="search-pill">
           <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="text" id="quick-code-input" maxlength="6" placeholder="Unirse con código..." />
+          <input type="text" id="quick-code-input" maxlength="6" placeholder="Unirse con código..." aria-label="Código de sala" />
         </div>
 
         <div class="top-pills">
           <div class="status-pill warm" id="pill-mode">
             <span id="pill-mode-text">vs Máquina</span>
           </div>
-          <div class="status-pill gold hidden" id="pill-room">
+          <button class="status-pill gold hidden" id="pill-room" type="button" title="Copiar invitación">
             <span id="pill-room-text">ABCDE</span>
-          </div>
+          </button>
+          <button class="top-icon-btn" id="btn-sound-top" type="button" title="Sonido" aria-label="Sonido">
+            <svg class="ico-svg" id="sound-svg-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+            <svg class="ico-svg hidden" id="sound-svg-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+          </button>
           <button class="top-icon-btn" id="btn-leave-top" type="button" title="Volver al inicio" aria-label="Inicio">
             <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
           </button>
@@ -85,7 +89,23 @@
     </div>
   </div>
 
+  <nav class="mobile-nav" aria-label="Navegación móvil">
+    <button type="button" class="mob-link active" data-mob-nav="home">
+      <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+      <span>Inicio</span>
+    </button>
+    <button type="button" class="mob-link" data-mob-nav="room">
+      <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"/><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"/></svg>
+      <span>Sala</span>
+    </button>
+  </nav>
+
   <div id="chat-dock" class="chat-dock hidden">
+    <div class="chat-reactions">
+      <button type="button" class="react-pill" data-react="Bien">Bien</button>
+      <button type="button" class="react-pill" data-react="Vamos">Vamos</button>
+      <button type="button" class="react-pill" data-react="Uf">Uf</button>
+    </div>
     <form class="chat-form" id="chat-form">
       <input type="text" id="chat-input" maxlength="120" placeholder="Mensaje rápido..." autocomplete="off" />
       <button type="submit" class="mini-send">Enviar</button>
@@ -94,6 +114,6 @@
 
   <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
 
-  <script type="module" src="js/app.js?v=16"></script>
+  <script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

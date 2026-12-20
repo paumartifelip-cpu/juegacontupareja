@@ -1,6 +1,7 @@
 // Ladrones de Manta — Reglas oficiales completas de Splendor Duel (cero emojis)
 // Meta: 20 puntos, 10 coronas o 10 puntos en un mismo color.
-// Incluye: 3 Pergaminos (Ventajas), 4 Cartas Reales (a 3 y 6 coronas), habilidades de carta y turno extra.
+// Incluye: Reserva de cartas con Edredón comodín (máx 3), 3 Ventajas (Pergaminos), 4 Cartas Reales (a 3 y 6 coronas) y habilidades.
+import { escapeHtml, uid } from '../utils.js?v=17';
 
 const COLORS = ['red', 'blue', 'green', 'white', 'black'];
 const TOKEN_META = {
@@ -61,6 +62,15 @@ function fillBoard(board, bag) {
   }
 }
 
+export function hasEmptyBoardCell(board) {
+  for (let y = 0; y < 5; y++) {
+    for (let x = 0; x < 5; x++) {
+      if (!board[y][x]) return true;
+    }
+  }
+  return false;
+}
+
 function makeCard(tier, id) {
   const color = COLORS[Math.floor(Math.random() * COLORS.length)];
   const name = CARD_NAMES[tier][(id * 3 + tier) % CARD_NAMES[tier].length];
@@ -103,6 +113,7 @@ export function createInitialState() {
   fillBoard(board, bag);
   let cid = 1;
   return {
+    uid: uid(),
     game: 'ladronesManta',
     bag,
     board,
@@ -116,8 +127,8 @@ export function createInitialState() {
     nextCardId: cid,
     turn: 0,
     players: [
-      { gems: emptyTokens(), bonus: emptyBonus(), pts: 0, colorPts: emptyBonus(), crowns: 0, scrolls: 0, noblesClaimed: 0 },
-      { gems: emptyTokens(), bonus: emptyBonus(), pts: 0, colorPts: emptyBonus(), crowns: 0, scrolls: 1, noblesClaimed: 0 },
+      { gems: emptyTokens(), bonus: emptyBonus(), reserved: [], pts: 0, colorPts: emptyBonus(), crowns: 0, scrolls: 0, noblesClaimed: 0 },
+      { gems: emptyTokens(), bonus: emptyBonus(), reserved: [], pts: 0, colorPts: emptyBonus(), crowns: 0, scrolls: 1, noblesClaimed: 0 },
     ],
     status: 'playing',
     winner: null,
@@ -127,20 +138,29 @@ export function createInitialState() {
   };
 }
 
-function isValidLine(coords) {
-  if (!coords.length || coords.length > 3) return false;
+export function isValidLine(coords) {
+  if (!Array.isArray(coords) || !coords.length || coords.length > 3) return false;
+  const seen = new Set();
+  for (const c of coords) {
+    if (!Array.isArray(c) || c.length !== 2 || !Number.isInteger(c[0]) || !Number.isInteger(c[1])) return false;
+    if (c[0] < 0 || c[0] >= 5 || c[1] < 0 || c[1] >= 5) return false;
+    const k = `${c[0]},${c[1]}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+  }
   if (coords.length === 1) return true;
   const sorted = [...coords].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   const dx = sorted[1][0] - sorted[0][0];
   const dy = sorted[1][1] - sorted[0][1];
-  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return false;
+  if ((dx === 0 && dy === 0) || Math.abs(dx) > 1 || Math.abs(dy) > 1) return false;
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i][0] - sorted[i - 1][0] !== dx || sorted[i][1] - sorted[i - 1][1] !== dy) return false;
   }
   return true;
 }
 
-function canAfford(p, card) {
+export function canAfford(p, card) {
+  if (!card || card.hidden || !card.cost) return false;
   let wild = 0;
   for (const [c, amt] of Object.entries(card.cost)) {
     const disc = c === 'calor' ? 0 : (p.bonus[c] || 0);
@@ -200,8 +220,46 @@ function checkWinner(s, pIdx) {
   return false;
 }
 
-function totalTokens(p) {
+export function totalTokens(p) {
   return Object.values(p.gems).reduce((a, b) => a + b, 0);
+}
+
+function completeCardPurchase(s, actorIndex, card) {
+  const p = s.players[actorIndex];
+  const other = s.players[1 - actorIndex];
+
+  payCard(p, card, s.bag);
+  p.bonus[card.color] += 1;
+  p.pts += card.pts;
+  p.colorPts[card.color] += card.pts;
+  p.crowns += card.crowns;
+
+  let extraTurn = false;
+  const notes = [];
+  if (card.ability === 'extraTurn') { extraTurn = true; notes.push('turno extra'); }
+  if (card.ability === 'scroll') { giveScroll(s, actorIndex); notes.push('+1 Ventaja'); }
+  if (card.ability === 'steal') {
+    const stealKey = Object.keys(other.gems).find(k => k !== 'edredon' && other.gems[k] > 0);
+    if (stealKey && totalTokens(p) < 10) {
+      other.gems[stealKey] -= 1;
+      p.gems[stealKey] += 1;
+      notes.push(`robó 1 ${TOKEN_META[stealKey].label}`);
+    }
+  }
+
+  if (((p.crowns >= 3 && p.noblesClaimed === 0) || (p.crowns >= 6 && p.noblesClaimed === 1)) && s.nobles.length > 0) {
+    const noble = s.nobles.shift();
+    p.pts += noble.pts;
+    p.noblesClaimed += 1;
+    notes.push(`Carta Real "${noble.name}" (+${noble.pts} pts)`);
+    if (noble.ability === 'extraTurn') extraTurn = true;
+    if (noble.ability === 'scroll') giveScroll(s, actorIndex);
+  }
+
+  s.lastLog = `Jugó "${card.name}" (+${card.pts} pts${card.crowns ? `, +${card.crowns} cor` : ''}${notes.length ? `, ${notes.join(', ')}` : ''}).`;
+  if (checkWinner(s, actorIndex)) return { state: s, sound: 'win' };
+  if (!extraTurn) s.turn = 1 - actorIndex;
+  return { state: s, sound: 'place' };
 }
 
 export function applyAction(prev, action, actorIndex) {
@@ -214,7 +272,6 @@ export function applyAction(prev, action, actorIndex) {
 
   if (s.status !== 'playing' || actorIndex !== s.turn) return { state: s };
   const p = s.players[actorIndex];
-  const other = s.players[1 - actorIndex];
 
   if (action.type === 'useScroll') {
     const { x, y } = action;
@@ -231,7 +288,7 @@ export function applyAction(prev, action, actorIndex) {
   }
 
   if (action.type === 'refill') {
-    if (!s.bag.length) return { state: s };
+    if (!s.bag.length || !hasEmptyBoardCell(s.board)) return { state: s };
     s.bag = shuffle(s.bag);
     fillBoard(s.board, s.bag);
     giveScroll(s, 1 - actorIndex);
@@ -252,6 +309,23 @@ export function applyAction(prev, action, actorIndex) {
     return { state: s, sound: 'click' };
   }
 
+  if (action.type === 'reserveCard') {
+    const { x, y, tier, index } = action;
+    if (p.reserved.length >= 3) return { state: s, toast: 'Máximo 3 cartas reservadas.' };
+    if (totalTokens(p) >= 10) return { state: s, toast: 'Máximo 10 fichas en mano.' };
+    if (s.board[y]?.[x] !== 'edredon') return { state: s };
+    const card = s.market[tier]?.[index];
+    if (!card) return { state: s };
+
+    s.board[y][x] = null;
+    p.gems.edredon += 1;
+    p.reserved.push(card);
+    s.market[tier][index] = makeCard(tier, s.nextCardId++);
+    s.lastLog = 'Cogió 1 Edredón comodín y reservó 1 jugada nocturna.';
+    s.turn = 1 - actorIndex;
+    return { state: s, sound: 'gem' };
+  }
+
   if (action.type === 'takeGems') {
     const coords = action.coords || [];
     if (!isValidLine(coords)) return { state: s };
@@ -259,7 +333,9 @@ export function applyAction(prev, action, actorIndex) {
     for (const [x, y] of coords) {
       const g = s.board[y]?.[x];
       if (!g) return { state: s };
-      if (g === 'edredon' && coords.length > 1) return { state: s, toast: 'El Edredón comodín se coge de 1 en 1.' };
+      if (g === 'edredon') {
+        return { state: s, toast: 'Para coger un Edredón comodín, selecciónalo y pulsa una carta para reservarla.' };
+      }
       taken.push(g);
     }
     if (totalTokens(p) + taken.length > 10) return { state: s, toast: 'Máximo 10 fichas en mano.' };
@@ -284,61 +360,55 @@ export function applyAction(prev, action, actorIndex) {
     const { tier, index } = action;
     const card = s.market[tier]?.[index];
     if (!card || !canAfford(p, card)) return { state: s };
-    payCard(p, card, s.bag);
-    p.bonus[card.color] += 1;
-    p.pts += card.pts;
-    p.colorPts[card.color] += card.pts;
-    p.crowns += card.crowns;
     s.market[tier][index] = makeCard(tier, s.nextCardId++);
+    return completeCardPurchase(s, actorIndex, card);
+  }
 
-    let extraTurn = false;
-    let notes = [];
-    if (card.ability === 'extraTurn') { extraTurn = true; notes.push('turno extra'); }
-    if (card.ability === 'scroll') { giveScroll(s, actorIndex); notes.push('+1 Ventaja'); }
-    if (card.ability === 'steal') {
-      const stealKey = Object.keys(other.gems).find(k => k !== 'edredon' && other.gems[k] > 0);
-      if (stealKey) {
-        other.gems[stealKey] -= 1;
-        p.gems[stealKey] += 1;
-        notes.push(`robó 1 ${TOKEN_META[stealKey].label}`);
-      }
-    }
-
-    // Check Noble unlocks at 3 and 6 crowns
-    if ((p.crowns >= 3 && p.noblesClaimed === 0 || p.crowns >= 6 && p.noblesClaimed === 1) && s.nobles.length > 0) {
-      const noble = s.nobles.shift();
-      p.pts += noble.pts;
-      p.noblesClaimed += 1;
-      notes.push(`Carta Real "${noble.name}" (+${noble.pts} pts)`);
-      if (noble.ability === 'extraTurn') extraTurn = true;
-      if (noble.ability === 'scroll') giveScroll(s, actorIndex);
-    }
-
-    s.lastLog = `Jugó "${card.name}" (+${card.pts} pts${card.crowns ? `, +${card.crowns} cor` : ''}${notes.length ? `, ${notes.join(', ')}` : ''}).`;
-    if (checkWinner(s, actorIndex)) return { state: s, sound: 'win' };
-    if (!extraTurn) s.turn = 1 - actorIndex;
-    return { state: s, sound: 'place' };
+  if (action.type === 'buyReserved') {
+    const { index } = action;
+    const card = p.reserved?.[index];
+    if (!card || !canAfford(p, card)) return { state: s };
+    p.reserved.splice(index, 1);
+    return completeCardPurchase(s, actorIndex, card);
   }
 
   return { state: s };
 }
 
 let uiSelected = [];
+let lastGameUid = null;
 
 export function renderGame(container, s, ctx) {
+  if (s.uid && s.uid !== lastGameUid) {
+    lastGameUid = s.uid;
+    uiSelected = [];
+  }
+
   const { isOnline, myIndex, names, dispatch, restart } = ctx;
   const active = s.turn;
   const canAct = s.status === 'playing' && (!isOnline || myIndex === active);
+  const viewer = isOnline ? myIndex : active;
   const me = s.players[active];
   const isSel = (x, y) => uiSelected.some(([sx, sy]) => sx === x && sy === y);
+
+  // Drop stale selections if board cell became empty
+  uiSelected = uiSelected.filter(([sx, sy]) => Boolean(s.board[sy]?.[sx]));
+
+  const selectedSingleEdredon =
+    canAct &&
+    uiSelected.length === 1 &&
+    s.board[uiSelected[0][1]]?.[uiSelected[0][0]] === 'edredon';
+  const canReserveMode = selectedSingleEdredon && me.reserved.length < 3 && totalTokens(me) < 10;
+  const canRefill = canAct && s.bag.length > 0 && hasEmptyBoardCell(s.board);
 
   const renderPlayer = (pIdx) => {
     const pl = s.players[pIdx];
     const isActive = pIdx === active && s.status === 'playing';
+    const isViewer = pIdx === viewer;
     return `
       <div class="panel" style="padding:14px 16px;${isActive ? 'border:2px solid var(--ink);' : ''}">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-          <strong style="font-size:0.98rem;">${names[pIdx]}</strong>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <strong style="font-size:0.98rem;">${escapeHtml(names[pIdx])}</strong>
           <div style="display:flex;gap:10px;font-size:0.78rem;font-weight:800;">
             <span>${pl.pts}/20 pts</span>
             <span style="color:#9a6e04;">${pl.crowns}/10 cor</span>
@@ -357,6 +427,22 @@ export function renderGame(container, s, ctx) {
             </span>`;
           }).join('') || `<span style="font-size:0.8rem;color:var(--muted);">Sin fichas todavía</span>`}
         </div>
+        ${pl.reserved?.length ? `
+          <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <span style="font-size:0.72rem;font-weight:800;color:var(--muted);">Reservadas (${pl.reserved.length}/3):</span>
+            ${pl.reserved.map((rc, ri) => {
+              if (rc.hidden || !isViewer) {
+                return `<span class="badge">Nivel ${rc.tier} oculta</span>`;
+              }
+              const okBuy = canAct && pIdx === active && canAfford(pl, rc);
+              return `<button type="button" class="mini-btn" style="${okBuy ? 'border-color:var(--cobalt);background:#e8eefc;' : ''}"
+                data-buy-res="${ri}" ${okBuy ? '' : 'disabled'}
+                title="${Object.entries(rc.cost).map(([c, a]) => `${a} ${TOKEN_META[c].label}`).join(', ')}">
+                ${escapeHtml(rc.name)} (${rc.pts}pt${rc.crowns ? `/${rc.crowns}c` : ''})
+              </button>`;
+            }).join('')}
+          </div>
+        ` : ''}
       </div>
     `;
   };
@@ -364,7 +450,7 @@ export function renderGame(container, s, ctx) {
   container.innerHTML = `
     <div class="game-shell">
       <div class="game-header">
-        <div class="game-status-line">${s.lastLog}</div>
+        <div class="game-status-line">${escapeHtml(s.lastLog)}</div>
         <div class="player-chips">
           <span class="badge time">Reales restantes: ${s.nobles.length}</span>
           <button type="button" class="ghost-btn" id="btn-restart-manta">Reiniciar</button>
@@ -374,10 +460,10 @@ export function renderGame(container, s, ctx) {
       ${s.status === 'finished' ? `
         <div class="end-banner">
           <div>
-            <h3>Victoria de ${names[s.winner]}</h3>
-            <p>${s.winReason}</p>
+            <h3>Victoria de ${escapeHtml(names[s.winner])}</h3>
+            <p>${escapeHtml(s.winReason)}</p>
           </div>
-          <button class="primary-btn" id="btn-play-again">Revancha</button>
+          <button type="button" class="primary-btn" id="btn-play-again">Revancha</button>
         </div>
       ` : ''}
 
@@ -404,37 +490,55 @@ export function renderGame(container, s, ctx) {
             }).join('')).join('')}
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
-            <button class="primary-btn" id="btn-take-gems" ${(!canAct || uiSelected.length === 0) ? 'disabled' : ''}>
-              Coger fichas (${uiSelected.length}/3)
-            </button>
-            ${canAct && me.scrolls > 0 && uiSelected.length === 1 ? `
-              <button class="teal-btn" id="btn-use-scroll">Usar 1 Ventaja (no gasta turno)</button>
+            ${selectedSingleEdredon ? `
+              <div style="font-size:0.8rem;font-weight:700;background:#fff4cc;color:#7a5600;padding:10px 12px;border-radius:12px;">
+                ${canReserveMode
+                  ? 'Edredón seleccionado: pulsa cualquier carta a la derecha para reservarla y llevarte el Edredón.'
+                  : 'Ya tienes 3 cartas reservadas o 10 fichas en mano.'}
+              </div>
+            ` : `
+              <button type="button" class="primary-btn" id="btn-take-gems" ${(!canAct || uiSelected.length === 0) ? 'disabled' : ''}>
+                Coger fichas (${uiSelected.length}/3)
+              </button>
+            `}
+            ${canAct && me.scrolls > 0 && uiSelected.length === 1 && !selectedSingleEdredon ? `
+              <button type="button" class="teal-btn" id="btn-use-scroll">Usar 1 Ventaja (no gasta turno)</button>
             ` : ''}
-            <button class="secondary-btn" id="btn-refill" ${(!canAct || s.bag.length === 0) ? 'disabled' : ''}>
+            <button type="button" class="secondary-btn" id="btn-refill" ${canRefill ? '' : 'disabled'}>
               Rellenar tablero
             </button>
             ${totalTokens(me) >= 10 && canAct ? `
-              <button class="ghost-btn" id="btn-pass-manta">Soltar 1 ficha y pasar</button>
+              <button type="button" class="ghost-btn" id="btn-pass-manta">Soltar 1 ficha y pasar</button>
             ` : ''}
           </div>
         </div>
 
         <div class="panel">
-          <h3 style="margin:0 0 10px;">Jugadas nocturnas</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <h3 style="margin:0;">Jugadas nocturnas</h3>
+            ${canReserveMode ? `<span class="badge time">Modo reserva con Edredón activo</span>` : ''}
+          </div>
           ${[3, 2, 1].map(tier => `
             <div style="margin-bottom:6px;font-size:0.76rem;color:var(--muted);font-weight:800;">Nivel ${tier}</div>
             <div class="cards-row">
               ${s.market[tier].map((card, i) => {
-                const ok = canAct && canAfford(me, card);
+                const okBuy = canAct && !canReserveMode && canAfford(me, card);
+                const okRes = canReserveMode;
+                const enabled = okBuy || okRes;
                 const cm = TOKEN_META[card.color];
                 return `
-                  <button type="button" class="jewel-card ${ok ? 'affordable' : ''}" data-buy-tier="${tier}" data-buy-idx="${i}" ${ok ? '' : 'disabled'}>
+                  <button type="button" class="jewel-card ${okBuy ? 'affordable' : ''} ${okRes ? 'reservable' : ''}"
+                    data-card-tier="${tier}" data-card-idx="${i}" ${enabled ? '' : 'disabled'}>
                     <div class="jewel-card-head">
                       <span style="width:12px;height:12px;border-radius:50%;background:${cm.bg};display:inline-block;"></span>
                       <span style="font-size:0.76rem;">${card.pts ? `${card.pts} pt` : ''} ${card.crowns ? `${card.crowns} cor` : ''}</span>
                     </div>
-                    <div style="font-size:0.76rem;font-weight:700;text-align:left;color:var(--ink);">${card.name}</div>
-                    ${card.ability ? `<div style="font-size:0.66rem;font-weight:800;color:var(--cobalt);text-align:left;">${ABILITY_LABEL[card.ability]}</div>` : ''}
+                    <div style="font-size:0.76rem;font-weight:700;text-align:left;color:var(--ink);">${escapeHtml(card.name)}</div>
+                    ${okRes
+                      ? `<div style="font-size:0.66rem;font-weight:800;color:#9a6e04;text-align:left;">Reservar + Edredón</div>`
+                      : card.ability
+                        ? `<div style="font-size:0.66rem;font-weight:800;color:var(--cobalt);text-align:left;">${ABILITY_LABEL[card.ability]}</div>`
+                        : ''}
                     <div class="cost-pills">
                       ${Object.entries(card.cost).map(([c, amt]) => `
                         <span class="cost-pill" style="background:${TOKEN_META[c].bg};color:${TOKEN_META[c].text};">${amt} ${TOKEN_META[c].label.slice(0,3)}</span>
@@ -456,10 +560,16 @@ export function renderGame(container, s, ctx) {
   container.querySelectorAll('[data-gx]').forEach(btn => {
     btn.addEventListener('click', () => {
       const x = Number(btn.dataset.gx), y = Number(btn.dataset.gy);
+      const tok = s.board[y]?.[x];
       const idx = uiSelected.findIndex(([sx, sy]) => sx === x && sy === y);
-      if (idx >= 0) uiSelected.splice(idx, 1);
-      else {
-        const next = [...uiSelected, [x, y]];
+      if (idx >= 0) {
+        uiSelected.splice(idx, 1);
+      } else if (tok === 'edredon') {
+        uiSelected = [[x, y]];
+      } else {
+        const hadEdredon = uiSelected.some(([sx, sy]) => s.board[sy]?.[sx] === 'edredon');
+        const base = hadEdredon ? [] : uiSelected;
+        const next = [...base, [x, y]];
         uiSelected = next.length <= 3 && isValidLine(next) ? next : [[x, y]];
       }
       renderGame(container, s, ctx);
@@ -490,10 +600,25 @@ export function renderGame(container, s, ctx) {
     dispatch({ type: 'passTurn' });
   });
 
-  container.querySelectorAll('[data-buy-tier]').forEach(btn => {
+  container.querySelectorAll('[data-card-tier]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tier = Number(btn.dataset.cardTier);
+      const index = Number(btn.dataset.cardIdx);
+      if (canReserveMode && uiSelected.length === 1) {
+        const [x, y] = uiSelected[0];
+        uiSelected = [];
+        dispatch({ type: 'reserveCard', x, y, tier, index });
+      } else {
+        uiSelected = [];
+        dispatch({ type: 'buyCard', tier, index });
+      }
+    });
+  });
+
+  container.querySelectorAll('[data-buy-res]').forEach(btn => {
     btn.addEventListener('click', () => {
       uiSelected = [];
-      dispatch({ type: 'buyCard', tier: Number(btn.dataset.buyTier), index: Number(btn.dataset.buyIdx) });
+      dispatch({ type: 'buyReserved', index: Number(btn.dataset.buyRes) });
     });
   });
 }

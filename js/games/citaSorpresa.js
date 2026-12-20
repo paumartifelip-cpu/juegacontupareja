@@ -1,4 +1,5 @@
 // Cita Sorpresa — Cooperativo de dados en silencio (reglas oficiales tipo Sky Team, cero emojis)
+import { escapeHtml, uid } from '../utils.js?v=17';
 
 const OBSTACLE_LABELS = {
   4: ['Llaves perdidas'],
@@ -18,6 +19,7 @@ function getStartingPlayer(round) {
 
 export function createInitialState() {
   return {
+    uid: uid(),
     game: 'citaSorpresa',
     round: 1,
     phase: 'discuss', // discuss | place | won | lost
@@ -48,15 +50,15 @@ export function createInitialState() {
   };
 }
 
-function getBlueMarker(look) {
+export function getBlueMarker(look) {
   return 4 + look.filter(Boolean).length;
 }
 
-function getOrangeMarker(prep) {
+export function getOrangeMarker(prep) {
   return 8 + prep.filter(Boolean).length;
 }
 
-function getBrakeLevel(calm) {
+export function getBrakeLevel(calm) {
   if (calm[2]) return 6;
   if (calm[1]) return 4;
   if (calm[0]) return 2;
@@ -90,6 +92,14 @@ function checkPrepMatch(idx, val) {
   return false;
 }
 
+export function mustPlayMandatoryOnly(s, playerIndex) {
+  const unused = s.used[playerIndex].filter(u => !u).length;
+  const missingAxis = playerIndex === 0 ? s.slots.axisP0 === null : s.slots.axisP1 === null;
+  const missingEng = playerIndex === 0 ? s.slots.engP0 === null : s.slots.engP1 === null;
+  const missingCount = (missingAxis ? 1 : 0) + (missingEng ? 1 : 0);
+  return unused <= missingCount && missingCount > 0;
+}
+
 function clearObstacleAtDistance(s, stepsAhead) {
   const targetDist = s.distance - (stepsAhead - 1);
   if (targetDist < 0 || targetDist >= s.obstacles.length) return false;
@@ -102,7 +112,14 @@ function clearObstacleAtDistance(s, stepsAhead) {
 
 function resolveRound(s) {
   const log = [];
-  const diff = (s.slots.axisP1 ?? 0) - (s.slots.axisP0 ?? 0);
+  if (s.slots.axisP0 === null || s.slots.axisP1 === null || s.slots.engP0 === null || s.slots.engP1 === null) {
+    s.phase = 'lost';
+    s.endReason = 'Faltó cubrir Balance o Ritmo obligatorio en esta ronda.';
+    s.roundLog = ['Balance y Ritmo son obligatorios en todas las rondas.'];
+    return 'oops';
+  }
+
+  const diff = s.slots.axisP1 - s.slots.axisP0;
   s.axis += diff;
   log.push(`Balance (${s.slots.axisP0} vs ${s.slots.axisP1}): ${s.axis === 0 ? 'equilibrado (0)' : (s.axis > 0 ? `+${s.axis} estrés` : `${s.axis} calma excesiva`)}.`);
   if (s.axis <= -3 || s.axis >= 3) {
@@ -112,7 +129,7 @@ function resolveRound(s) {
     return 'oops';
   }
 
-  const speed = (s.slots.engP0 ?? 0) + (s.slots.engP1 ?? 0);
+  const speed = s.slots.engP0 + s.slots.engP1;
   const blue = getBlueMarker(s.slots.look);
   const orange = getOrangeMarker(s.slots.prep);
   const brakeLvl = getBrakeLevel(s.slots.calm);
@@ -222,7 +239,9 @@ export function applyAction(prev, action, actorIndex) {
   }
 
   if (action.type === 'localReveal') {
-    s.localReveal[action.player] = !s.localReveal[action.player];
+    if (action.player === 0 || action.player === 1) {
+      s.localReveal[action.player] = !s.localReveal[action.player];
+    }
     return { state: s, sound: 'flip' };
   }
 
@@ -243,6 +262,7 @@ export function applyAction(prev, action, actorIndex) {
   if (action.type === 'coffeeMod') {
     if (s.coffee <= 0) return { state: s };
     const { dieIndex, delta } = action;
+    if (dieIndex < 0 || dieIndex > 3 || (delta !== 1 && delta !== -1)) return { state: s };
     if (s.used[actorIndex][dieIndex]) return { state: s };
     const nextVal = s.dice[actorIndex][dieIndex] + delta;
     if (nextVal < 1 || nextVal > 6) return { state: s, toast: 'Un dado no puede pasar de 1 ni de 6.' };
@@ -264,7 +284,14 @@ export function applyAction(prev, action, actorIndex) {
 
   if (action.type === 'place') {
     const { dieIndex, slot } = action;
+    if (typeof slot !== 'string' || dieIndex < 0 || dieIndex > 3) return { state: s };
     if (s.used[actorIndex][dieIndex]) return { state: s };
+
+    const mandatoryOnly = mustPlayMandatoryOnly(s, actorIndex);
+    if (mandatoryOnly && slot !== 'axis' && slot !== 'engine') {
+      return { state: s, toast: 'Debes reservar tus últimos dados para Balance y Ritmo (obligatorios).' };
+    }
+
     const val = s.dice[actorIndex][dieIndex];
     let ok = false;
     let sound = 'place';
@@ -344,8 +371,14 @@ export function applyAction(prev, action, actorIndex) {
 }
 
 let uiSelectedDie = null;
+let lastGameUid = null;
 
 export function renderGame(container, s, ctx) {
+  if (s.uid && s.uid !== lastGameUid) {
+    lastGameUid = s.uid;
+    uiSelectedDie = null;
+  }
+
   const { isOnline, myIndex, names, dispatch, restart } = ctx;
   const active = s.turn;
   const canAct = s.phase === 'place' && (!isOnline || myIndex === active);
@@ -361,9 +394,11 @@ export function renderGame(container, s, ctx) {
   const nextCalm = getNextCalmIndex(s.slots.calm);
   const totalObs = s.obstacles.reduce((a, b) => a + b, 0);
   const minsLeft = (8 - s.round) * 10;
+  const mandatoryOnly = s.phase === 'place' && mustPlayMandatoryOnly(s, active);
 
   const canSlot = (slot) => {
     if (!canAct || myVal === null) return false;
+    if (mandatoryOnly && slot !== 'axis' && slot !== 'engine') return false;
     const v = myVal;
     if (slot === 'axis') return active === 0 ? s.slots.axisP0 === null : s.slots.axisP1 === null;
     if (slot === 'engine') return active === 0 ? s.slots.engP0 === null : s.slots.engP1 === null;
@@ -385,14 +420,14 @@ export function renderGame(container, s, ctx) {
     return `
       <div class="panel cita-player-panel ${isTurn ? 'cita-turn-glow' : ''}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">${roleLabel} · ${names[pIdx]}</h3>
+          <h3 style="margin:0;">${roleLabel} · ${escapeHtml(names[pIdx])}</h3>
           ${!isOnline && s.phase === 'place' ? `<button class="mini-btn" data-reveal="${pIdx}">${s.localReveal[pIdx] ? 'Ocultar' : 'Ver dados'}</button>` : ''}
         </div>
         <p style="margin:6px 0 0;font-size:0.83rem;color:var(--muted);">
           ${s.phase === 'discuss'
             ? 'Hablad el plan antes de lanzar.'
             : isTurn
-              ? 'Tu turno: elige un dado y una casilla.'
+              ? (mandatoryOnly ? 'Tu turno: debes cubrir Balance o Ritmo obligatorio.' : 'Tu turno: elige un dado y una casilla.')
               : 'Esperando turno del otro jugador.'}
         </p>
         <div class="dice-tray">
@@ -435,14 +470,14 @@ export function renderGame(container, s, ctx) {
           Ronda <strong>${s.round}/7</strong> · Faltan <strong>${minsLeft} min</strong> · Imprevistos: <strong>${totalObs}</strong> · Café: <strong>${s.coffee}/3</strong> · Relanzar: <strong>${s.rerolls}/3</strong>
         </div>
         <div class="player-chips">
-          <button type="button" class="ghost-btn" id="btn-rules-cita">${s.showRules ? 'Ocultar reglas' : 'Cómo se juega'}</button>
+          <button type="button" class="ghost-btn" id="btn-rules-cita">${s.showRules ? 'Ocultar reglas' : 'Reglas rápidas'}</button>
           <button type="button" class="ghost-btn" id="btn-restart-cita">Reiniciar</button>
         </div>
       </div>
 
       ${s.showRules ? `
         <div class="panel" style="background:var(--terra-soft);">
-          <h3 style="margin:0 0 8px;">Cómo se juega a Cita Sorpresa</h3>
+          <h3 style="margin:0 0 8px;">Reglas oficiales de Cita Sorpresa</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;font-size:0.86rem;line-height:1.45;">
             <div><strong>1. Charla y silencio:</strong> hablad el plan antes de tirar. Después de lanzar los dados, no digáis los números.</div>
             <div><strong>2. Balance y Ritmo:</strong> obligatorios en cada ronda. Balance en +-3 es derrota; en ronda 7 debe acabar en 0.</div>
@@ -466,7 +501,7 @@ export function renderGame(container, s, ctx) {
         <div class="end-banner">
           <div>
             <h3>Cita Sorpresa completada</h3>
-            <p>${s.endReason}</p>
+            <p>${escapeHtml(s.endReason)}</p>
           </div>
           <button class="primary-btn" id="btn-play-again">Otra cita</button>
         </div>
@@ -476,7 +511,7 @@ export function renderGame(container, s, ctx) {
         <div class="end-banner lose">
           <div>
             <h3>Plan truncado</h3>
-            <p>${s.endReason}</p>
+            <p>${escapeHtml(s.endReason)}</p>
           </div>
           <button class="primary-btn" id="btn-play-again">Volver a intentarlo</button>
         </div>
@@ -517,11 +552,11 @@ export function renderGame(container, s, ctx) {
           </div>
 
           <div class="slot-grid">
-            <button type="button" class="cockpit-slot ${s.slots.axisP0 !== null || s.slots.axisP1 !== null ? 'filled' : ''} ${canSlot('axis') ? 'can-place' : ''}" data-slot="axis">
+            <button type="button" class="cockpit-slot ${s.slots.axisP0 !== null && s.slots.axisP1 !== null ? 'filled' : ''} ${canSlot('axis') ? 'can-place' : ''}" data-slot="axis">
               <span class="slot-label">Balance (Obligatorio)</span>
               <strong>${s.slots.axisP0 !== null ? s.slots.axisP0 : '-'} / ${s.slots.axisP1 !== null ? s.slots.axisP1 : '-'}</strong>
             </button>
-            <button type="button" class="cockpit-slot ${s.slots.engP0 !== null || s.slots.engP1 !== null ? 'filled' : ''} ${canSlot('engine') ? 'can-place' : ''}" data-slot="engine">
+            <button type="button" class="cockpit-slot ${s.slots.engP0 !== null && s.slots.engP1 !== null ? 'filled' : ''} ${canSlot('engine') ? 'can-place' : ''}" data-slot="engine">
               <span class="slot-label">Ritmo (Obligatorio)</span>
               <strong>${s.slots.engP0 !== null ? s.slots.engP0 : '-'} + ${s.slots.engP1 !== null ? s.slots.engP1 : '-'}</strong>
             </button>
@@ -531,7 +566,7 @@ export function renderGame(container, s, ctx) {
             </button>
             <button type="button" class="cockpit-slot ${canSlot('radio') ? 'can-place' : ''}" data-slot="radio">
               <span class="slot-label">Despejar imprevisto</span>
-              <strong>Dist. ${myVal ?? 'X'}</strong>
+              <strong>${myVal !== null ? `Tramo ${Math.max(0, s.distance - (myVal - 1))}` : 'Dado X'}</strong>
             </button>
           </div>
 
@@ -578,7 +613,7 @@ export function renderGame(container, s, ctx) {
           </div>
 
           <div class="cockpit-log">
-            ${s.roundLog.map(l => `<div>${l}</div>`).join('')}
+            ${s.roundLog.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
           </div>
         </div>
 

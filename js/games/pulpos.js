@@ -1,8 +1,8 @@
 // Pulpos — Reglas oficiales completas de Stratego (10x10, 40 piezas por bando, 2 lagos 2x2, colocación secreta, cero emojis)
+import { escapeHtml, uid } from '../utils.js?v=17';
 
 const SIZE = 10;
 
-// Dos lagos 2x2 oficiales de Stratego en el centro (filas 4-5, columnas 2-3 y 6-7)
 const LAKES = new Set([
   '2,4','3,4','2,5','3,5',
   '6,4','7,4','6,5','7,5',
@@ -11,19 +11,20 @@ function isLake(x, y) {
   return LAKES.has(`${x},${y}`);
 }
 
-const PIECE_INFO = {
-  P:  { rank: 0,  name: 'Perla',        short: 'P',  movable: false, svgPearl: true },
-  B:  { rank: 0,  name: 'Bomba',        short: 'B',  movable: false, img: 'assets/pulpo-bomba.jpg' },
-  1:  { rank: 1,  name: 'Espía',        short: '1',  movable: true },
-  2:  { rank: 2,  name: 'Explorador',   short: '2',  movable: true },
-  3:  { rank: 3,  name: 'Desactivador', short: '3',  movable: true },
-  4:  { rank: 4,  name: 'Sargento',     short: '4',  movable: true },
-  5:  { rank: 5,  name: 'Teniente',     short: '5',  movable: true },
-  6:  { rank: 6,  name: 'Capitán',      short: '6',  movable: true },
-  7:  { rank: 7,  name: 'Comandante',   short: '7',  movable: true },
-  8:  { rank: 8,  name: 'Coronel',      short: '8',  movable: true },
-  9:  { rank: 9,  name: 'General',      short: '9',  movable: true },
-  10: { rank: 10, name: 'Jefe',         short: '10', movable: true },
+export const PIECE_INFO = {
+  '?': { rank: 0,  name: 'Pieza oculta', short: '?',  movable: false },
+  P:   { rank: 0,  name: 'Perla',        short: 'P',  movable: false, svgPearl: true },
+  B:   { rank: 0,  name: 'Bomba',        short: 'B',  movable: false, img: 'assets/pulpo-bomba.jpg' },
+  1:   { rank: 1,  name: 'Espía',        short: '1',  movable: true },
+  2:   { rank: 2,  name: 'Explorador',   short: '2',  movable: true },
+  3:   { rank: 3,  name: 'Desactivador', short: '3',  movable: true },
+  4:   { rank: 4,  name: 'Sargento',     short: '4',  movable: true },
+  5:   { rank: 5,  name: 'Teniente',     short: '5',  movable: true },
+  6:   { rank: 6,  name: 'Capitán',      short: '6',  movable: true },
+  7:   { rank: 7,  name: 'Comandante',   short: '7',  movable: true },
+  8:   { rank: 8,  name: 'Coronel',      short: '8',  movable: true },
+  9:   { rank: 9,  name: 'General',      short: '9',  movable: true },
+  10:  { rank: 10, name: 'Jefe',         short: '10', movable: true },
 };
 
 // 40 piezas exactas de Stratego clásico
@@ -52,12 +53,10 @@ function shuffle(arr) {
 }
 
 function createArmyGrid(owner, startId) {
-  // 4 rows x 10 cols = 40 pieces
   const pool = shuffle(ARMY_TEMPLATE.filter(t => t !== 'P' && t !== 'B'));
   const rows = Array.from({ length: 4 }, () => Array(SIZE).fill(null));
-  const backRow = owner === 0 ? 3 : 0; // furthest from center
+  const backRow = owner === 0 ? 3 : 0;
 
-  // Put Pearl in back row + 3 bombs near back, 3 random in middle rows
   const pearlCol = Math.floor(Math.random() * SIZE);
   rows[backRow][pearlCol] = 'P';
   const backOpen = shuffle([0,1,2,3,4,5,6,7,8,9].filter(c => rows[backRow][c] === null));
@@ -82,8 +81,8 @@ function createArmyGrid(owner, startId) {
 
 export function createInitialState() {
   const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
-  const a1 = createArmyGrid(1, 1); // rows 0..3
-  const a0 = createArmyGrid(0, a1.nextId); // rows 6..9
+  const a1 = createArmyGrid(1, 1);
+  const a0 = createArmyGrid(0, a1.nextId);
 
   for (let r = 0; r < 4; r++) {
     board[r] = a1.rows[r];
@@ -91,8 +90,11 @@ export function createInitialState() {
   }
 
   return {
+    uid: uid(),
     game: 'pulpos',
     phase: 'setup',
+    ready: [false, false],
+    setupViewer: 0,
     board,
     turn: 0,
     status: 'playing',
@@ -101,7 +103,7 @@ export function createInitialState() {
     lastBattle: null,
     pendingBattle: null,
     lastMove: null,
-    lastLog: 'Stratego oficial 10x10 (40 piezas). Pulsa dos de tus pulpos para intercambiarlos y luego pulsa Empezar batalla.',
+    lastLog: 'Stratego oficial 10x10 (40 piezas). Pulsa dos de tus pulpos para intercambiarlos antes de empezar.',
     localReveal: [true, false],
   };
 }
@@ -113,7 +115,7 @@ export function getLegalMoves(board, owner) {
     for (let x = 0; x < SIZE; x++) {
       const p = board[y][x];
       if (!p || p.owner !== owner) continue;
-      if (!PIECE_INFO[p.type].movable) continue;
+      if (!PIECE_INFO[p.type]?.movable) continue;
       const maxDist = p.type === '2' ? SIZE : 1;
       for (const [dx, dy] of dirs) {
         for (let step = 1; step <= maxDist; step++) {
@@ -154,7 +156,9 @@ export function applyAction(prev, action, actorIndex) {
   const s = structuredClone(prev);
 
   if (action.type === 'localReveal') {
-    s.localReveal[action.player] = !s.localReveal[action.player];
+    if (action.player === 0 || action.player === 1) {
+      s.localReveal[action.player] = !s.localReveal[action.player];
+    }
     return { state: s, sound: 'flip' };
   }
 
@@ -178,6 +182,10 @@ export function applyAction(prev, action, actorIndex) {
   if (s.status !== 'playing' || s.pendingBattle) return { state: s };
 
   if (s.phase === 'setup') {
+    if (action.type === 'switchSetupViewer') {
+      s.setupViewer = 1 - (s.setupViewer || 0);
+      return { state: s, sound: 'flip' };
+    }
     if (action.type === 'swap') {
       const { ax, ay, bx, by } = action;
       const pa = s.board[ay]?.[ax];
@@ -188,9 +196,19 @@ export function applyAction(prev, action, actorIndex) {
       return { state: s, sound: 'click' };
     }
     if (action.type === 'startBattle') {
+      if (action.onlineReady) {
+        s.ready[actorIndex] = true;
+        if (!s.ready[0] || !s.ready[1]) {
+          s.lastLog = 'Un jugador ya está listo. Esperando a que el otro confirme sus piezas...';
+          return { state: s, sound: 'click' };
+        }
+      } else {
+        s.ready = [true, true];
+      }
       s.phase = 'playing';
       s.turn = 0;
-      s.lastLog = 'Batalla iniciada. Pulsa un pulpo terracota para moverlo.';
+      s.localReveal = [true, false];
+      s.lastLog = 'Batalla iniciada. Pulsa uno de tus pulpos para moverlo.';
       return { state: s, sound: 'dice' };
     }
     return { state: s };
@@ -256,17 +274,30 @@ export function applyAction(prev, action, actorIndex) {
 
 let uiSel = null;
 let lastAnimatedTs = 0;
+let lastGameUid = null;
 
 export function renderGame(container, s, ctx) {
+  if (s.uid && s.uid !== lastGameUid) {
+    lastGameUid = s.uid;
+    uiSel = null;
+    lastAnimatedTs = 0;
+  }
+
   const isNewMove = Boolean(s.phase !== 'setup' && s.lastMove && s.lastMove.ts !== lastAnimatedTs);
   if (isNewMove) lastAnimatedTs = s.lastMove.ts;
 
-  const { isOnline, myIndex, names, dispatch, restart } = ctx;
+  const { isOnline, isRealOnline, myIndex, names, dispatch, restart } = ctx;
   const active = s.turn;
   const isSetup = s.phase === 'setup';
   const hasPending = Boolean(s.pendingBattle && s.status === 'playing');
-  const viewer = isOnline ? myIndex : (isSetup ? 0 : (s.localReveal[active] ? active : -1));
-  const canAct = s.status === 'playing' && !hasPending && (isSetup ? (!isOnline || myIndex === viewer) : (!isOnline || myIndex === active));
+  const setupViewer = s.setupViewer ?? 0;
+  const viewer = isOnline ? myIndex : (isSetup ? setupViewer : (s.localReveal[active] ? active : -1));
+  const iAmReady = isRealOnline && isSetup && Boolean(s.ready?.[myIndex]);
+  const canAct = s.status === 'playing' && !hasPending && (
+    isSetup
+      ? !iAmReady
+      : (!isOnline || myIndex === active)
+  );
 
   if (uiSel && (!s.board[uiSel.y]?.[uiSel.x] || (!isSetup && s.board[uiSel.y][uiSel.x].owner !== active))) {
     uiSel = null;
@@ -288,13 +319,13 @@ export function renderGame(container, s, ctx) {
   container.innerHTML = `
     <div class="game-shell">
       <div class="game-header">
-        <div class="game-status-line">${s.lastLog}</div>
+        <div class="game-status-line">${escapeHtml(s.lastLog)}</div>
         <div class="player-chips">
           <div class="player-chip ${active === 0 && s.status === 'playing' && !isSetup ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--terra)"></span> ${names[0]} (${countLeft(0)})
+            <span class="player-dot" style="background:var(--terra)"></span> ${escapeHtml(names[0])} (${countLeft(0)})
           </div>
           <div class="player-chip ${active === 1 && s.status === 'playing' && !isSetup ? 'active' : ''}">
-            <span class="player-dot" style="background:var(--cobalt)"></span> ${names[1]} (${countLeft(1)})
+            <span class="player-dot" style="background:var(--cobalt)"></span> ${escapeHtml(names[1])} (${countLeft(1)})
           </div>
           ${!isOnline && !isSetup ? `<button type="button" class="ghost-btn" id="btn-reveal-pulpo">${s.localReveal[active] ? 'Ocultar' : 'Ver mis piezas'}</button>` : ''}
           <button type="button" class="ghost-btn" id="btn-restart-pulpo">Reiniciar</button>
@@ -304,31 +335,42 @@ export function renderGame(container, s, ctx) {
       ${isSetup ? `
         <div class="end-banner" style="background:#3ea68e;">
           <div>
-            <h3>Prepara tus 40 piezas (10x10 oficial)</h3>
-            <p>Pulsa dos de tus pulpos terracota para intercambiarlos. Cuando termines, empieza la batalla.</p>
+            <h3>Prepara tus 40 piezas (${escapeHtml(names[viewer])})</h3>
+            <p>${iAmReady
+              ? `Listo. Esperando a que ${escapeHtml(names[1 - myIndex])} pulse Listo...`
+              : 'Pulsa dos de tus pulpos para intercambiarlos en secreto antes del duelo.'}</p>
           </div>
-          <button class="primary-btn" id="btn-start-battle" style="background:#fff;color:#1b1f2a;">Empezar batalla</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${!isOnline ? `
+              <button type="button" class="secondary-btn" id="btn-switch-setup">
+                Colocar bando de ${escapeHtml(names[1 - setupViewer])}
+              </button>
+            ` : ''}
+            <button type="button" class="primary-btn" id="btn-start-battle" style="background:#fff;color:#1b1f2a;" ${iAmReady ? 'disabled' : ''}>
+              ${isRealOnline ? (iAmReady ? 'Esperando...' : 'Listo para empezar') : 'Empezar batalla'}
+            </button>
+          </div>
         </div>
       ` : ''}
 
       ${s.pendingBattle ? `
         <div class="battle-overlay">
           <div class="battle-step-card">
-            <div class="battle-step-head">${s.pendingBattle.actor === 0 ? 'Tu ataque' : `Ataque de ${names[1]}`}</div>
+            <div class="battle-step-head">Ataque de ${escapeHtml(names[s.pendingBattle.actor])}</div>
             <div class="battle-step-row">
               <div class="battle-fighter ${s.pendingBattle.actor === 0 ? 't0' : 't1'}">
                 <img src="assets/icon-pulpos.jpg" alt="" class="battle-fighter-img" />
-                <small>${names[s.pendingBattle.actor]}</small>
-                <strong>${s.pendingBattle.attackerName}</strong>
+                <small>${escapeHtml(names[s.pendingBattle.actor])}</small>
+                <strong>${escapeHtml(s.pendingBattle.attackerName)}</strong>
               </div>
               <span class="battle-vs-label">vs</span>
               <div class="battle-fighter ${s.pendingBattle.actor === 0 ? 't1' : 't0'}">
                 <img src="assets/icon-pulpos.jpg" alt="" class="battle-fighter-img" />
-                <small>${names[1 - s.pendingBattle.actor]}</small>
-                <strong>${s.pendingBattle.defenderName}</strong>
+                <small>${escapeHtml(names[1 - s.pendingBattle.actor])}</small>
+                <strong>${escapeHtml(s.pendingBattle.defenderName)}</strong>
               </div>
             </div>
-            <div class="battle-step-result">${s.pendingBattle.text}</div>
+            <div class="battle-step-result">${escapeHtml(s.pendingBattle.text)}</div>
             ${s.status === 'playing' ? `<button type="button" class="primary-btn" id="btn-ack-battle">Continuar</button>` : `<button type="button" class="primary-btn" id="btn-play-again-modal">Jugar otra vez</button>`}
           </div>
         </div>
@@ -337,10 +379,10 @@ export function renderGame(container, s, ctx) {
       ${s.status === 'finished' ? `
         <div class="end-banner">
           <div>
-            <h3>Victoria de ${names[s.winner]}</h3>
-            <p>${s.winReason}</p>
+            <h3>Victoria de ${escapeHtml(names[s.winner])}</h3>
+            <p>${escapeHtml(s.winReason)}</p>
           </div>
-          <button class="primary-btn" id="btn-play-again">Jugar otra vez</button>
+          <button type="button" class="primary-btn" id="btn-play-again">Jugar otra vez</button>
         </div>
       ` : ''}
 
@@ -353,8 +395,8 @@ export function renderGame(container, s, ctx) {
               const isSel = uiSel && uiSel.x === x && uiSel.y === y;
               const isFromGhost = !isSetup && s.lastMove && s.lastMove.fx === x && s.lastMove.fy === y;
               if (!p) return `<button type="button" class="pulpo-cell empty ${isTarget ? 'target' : ''} ${isFromGhost && isNewMove ? 'origin-ghost' : ''}" data-px="${x}" data-py="${y}" ${isTarget ? '' : 'disabled'}></button>`;
-              const showFace = p.owner === viewer || p.revealed || s.status === 'finished';
-              const info = PIECE_INFO[p.type];
+              const info = PIECE_INFO[p.type] || PIECE_INFO['?'];
+              const showFace = p.type !== '?' && (p.owner === viewer || p.revealed || s.status === 'finished');
               const bg = p.owner === 0 ? 'var(--terra)' : 'var(--cobalt)';
               const isDest = !isSetup && isNewMove && s.lastMove && s.lastMove.tx === x && s.lastMove.ty === y;
               const doSlide = isDest && (s.lastMove.kind === 'slide' || s.lastMove.kind === 'slide-attack');
@@ -396,7 +438,11 @@ export function renderGame(container, s, ctx) {
   container.querySelector('#btn-play-again')?.addEventListener('click', () => { uiSel = null; restart(); });
   container.querySelector('#btn-play-again-modal')?.addEventListener('click', () => { uiSel = null; restart(); });
   container.querySelector('#btn-reveal-pulpo')?.addEventListener('click', () => dispatch({ type: 'localReveal', player: active }));
-  container.querySelector('#btn-start-battle')?.addEventListener('click', () => { uiSel = null; dispatch({ type: 'startBattle' }); });
+  container.querySelector('#btn-switch-setup')?.addEventListener('click', () => { uiSel = null; dispatch({ type: 'switchSetupViewer' }); });
+  container.querySelector('#btn-start-battle')?.addEventListener('click', () => {
+    uiSel = null;
+    dispatch({ type: 'startBattle', onlineReady: Boolean(isRealOnline) });
+  });
   container.querySelector('#btn-ack-battle')?.addEventListener('click', () => { uiSel = null; dispatch({ type: 'ackBattle' }); });
 
   container.querySelectorAll('[data-px]').forEach(btn => {
@@ -416,7 +462,7 @@ export function renderGame(container, s, ctx) {
         dispatch({ type: 'move', fx, fy, tx: x, ty: y });
         return;
       }
-      if (cell && cell.owner === active && PIECE_INFO[cell.type].movable) {
+      if (cell && cell.owner === active && PIECE_INFO[cell.type]?.movable) {
         uiSel = (uiSel && uiSel.x === x && uiSel.y === y) ? null : { x, y };
         renderGame(container, s, ctx);
       }
