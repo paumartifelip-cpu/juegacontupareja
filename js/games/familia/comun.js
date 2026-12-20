@@ -60,7 +60,17 @@ export function accionPreparar(s, a, minimo) {
 // Borrador del nombre que se está escribiendo, para no perderlo si la pantalla se repinta.
 let borrador = '';
 
-export function pantallaPreparar({ s, titulo, intro, minimo, opciones, extra = '' }) {
+const TEXTOS_ES = {
+  quien: '¿Quién está en la mesa?',
+  ejemplo: 'Mamá, Abuelo, Lucía…',
+  faltan: (m) => `Hacen falta al menos ${m} personas.`,
+  orden: 'Ponedlos en el orden en que estáis sentados: el turno irá pasando así.',
+  empezar: 'A la mesa',
+  anadir: 'Añadir',
+};
+
+export function pantallaPreparar({ s, titulo, intro, minimo, opciones, extra = '', textos = {} }) {
+  const tx = { ...TEXTOS_ES, ...textos };
   const n = s.jugadores.length;
   const op = (key, valor, texto) =>
     `<button type="button" class="fm-op ${s.opciones[key] === valor ? 'is-on' : ''}" data-opt="${key}" data-val='${JSON.stringify(valor)}'>${texto}</button>`;
@@ -68,10 +78,10 @@ export function pantallaPreparar({ s, titulo, intro, minimo, opciones, extra = '
   <section class="fm-panel fm-preparar">
     <h1>${titulo}</h1>
     <p class="fm-intro">${intro}</p>
-    <h2>¿Quién está en la mesa?</h2>
+    <h2>${tx.quien}</h2>
     <form class="fm-nuevo" data-form="jugador">
-      <input type="text" maxlength="18" placeholder="Mamá, Abuelo, Lucía…" autocomplete="off" value="${esc(borrador)}" ${n >= MAX_JUGADORES ? 'disabled' : ''} />
-      <button class="fm-btn fm-btn-peq" type="submit">Añadir</button>
+      <input type="text" maxlength="18" placeholder="${tx.ejemplo}" autocomplete="off" value="${esc(borrador)}" ${n >= MAX_JUGADORES ? 'disabled' : ''} />
+      <button class="fm-btn fm-btn-peq" type="submit">${tx.anadir}</button>
     </form>
     <ol class="fm-chips">
       ${s.jugadores.map((j, i) => `<li><span>${esc(j)}</span>
@@ -79,13 +89,13 @@ export function pantallaPreparar({ s, titulo, intro, minimo, opciones, extra = '
         <button type="button" data-move="${i}" data-dir="1" aria-label="Bajar a ${esc(j)}" ${i === n - 1 ? 'disabled' : ''}>›</button>
         <button type="button" data-remove="${i}" aria-label="Quitar a ${esc(j)}">×</button></li>`).join('')}
     </ol>
-    <p class="fm-suave">${n < minimo ? `Hacen falta al menos ${minimo} personas.` : 'Ponedlos en el orden en que estáis sentados: el turno irá pasando así.'}</p>
+    <p class="fm-suave">${n < minimo ? tx.faltan(minimo) : tx.orden}</p>
     ${opciones.map(g => `
       <h2>${g.titulo}</h2>
       <div class="fm-ops">${g.valores.map(([v, t]) => op(g.key, v, t)).join('')}</div>
       ${g.nota ? `<p class="fm-suave">${g.nota}</p>` : ''}`).join('')}
     ${extra}
-    <button type="button" class="fm-btn fm-btn-grande" data-act="start" ${n < minimo ? 'disabled' : ''}>A la mesa</button>
+    <button type="button" class="fm-btn fm-btn-grande" data-act="start" ${n < minimo ? 'disabled' : ''}>${tx.empezar}</button>
   </section>`;
 }
 

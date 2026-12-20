@@ -14,6 +14,7 @@ import * as pulpos from '../js/games/pulpos.js';
 import * as rebajas from '../js/games/guerraRebajas.js';
 import * as oro from '../js/games/oroAndes.js';
 import * as fuga from '../js/games/fugaCarcel.js';
+import * as impostor from '../js/games/impostor.js';
 
 test('Pulpos: las piezas se tapan al empezar y al cambiar de turno', () => {
   let s = pulpos.applyAction(pulpos.createInitialState(), { type: 'startBattle' }, 0).state;
@@ -493,4 +494,107 @@ test('Worker: solo acepta conexiones desde la propia web y parámetros válidos'
   assert.equal(parseConnect('https://a.b/ws?sala=AB<CD&rol=host&cid=abcd&sid=abcd').error, 'invalid');
   assert.equal(parseConnect('https://a.b/ws?sala=ABCDE&rol=admin&cid=abcd&sid=abcd').error, 'invalid');
   assert.equal(parseConnect('https://a.b/ws?sala=abcde&rol=guest&cid=abcd&sid=abcd').code, 'ABCDE');
+});
+
+// ─── El Impostor Mexicano (un solo celular que se pasa) ───
+function impostorCon(nombres, opciones = {}) {
+  let s = impostor.createInitialState();
+  s.jugadores = [];
+  for (const name of nombres) s = impostor.applyAction(s, { type: 'addPlayer', name }).state;
+  for (const [key, value] of Object.entries(opciones)) s = impostor.applyAction(s, { type: 'option', key, value }).state;
+  return s;
+}
+const impostorEmpezar = (s) => impostor.applyAction(s, { type: 'start' }).state;
+function impostorRepartir(s) {
+  for (let i = 0; i < s.jugadores.length; i++) {
+    assert.equal(s.phase, 'reparto');
+    assert.equal(s.turnoReparto, i);
+    s = impostor.applyAction(s, { type: 'reveal' }).state;
+    assert.equal(s.visible, true);
+    s = impostor.applyAction(s, { type: 'hide' }).state;
+    assert.equal(s.visible, false);
+  }
+  return s;
+}
+function impostorVotar(s, indices) {
+  s = impostor.applyAction(s, { type: 'vote' }).state;
+  assert.equal(s.phase, 'voto');
+  for (const index of indices) s = impostor.applyAction(s, { type: 'toggle', index }).state;
+  return impostor.applyAction(s, { type: 'confirm' }).state;
+}
+
+test('Impostor: hacen falta al menos 3 personas para empezar', () => {
+  let s = impostorEmpezar(impostorCon(['Ana', 'Beto']));
+  assert.equal(s.phase, 'setup');
+  s = impostor.applyAction(s, { type: 'addPlayer', name: 'Caro' }).state;
+  s = impostorEmpezar(s);
+  assert.equal(s.phase, 'reparto');
+  assert.equal(s.impostores.length, 1);
+  assert.ok(s.impostores[0] >= 0 && s.impostores[0] < 3);
+  assert.deepEqual(s.puntos, [0, 0, 0]);
+  assert.equal(s.ronda, 1);
+  assert.ok(s.palabra && typeof s.palabra.t === 'string' && s.palabra.t.length > 0);
+});
+
+test('Impostor: 2 impostores solo con la opción y al menos 6 personas', () => {
+  const cinco = impostorEmpezar(impostorCon(['A', 'B', 'C', 'D', 'E'], { impostores: 2 }));
+  assert.equal(cinco.impostores.length, 1);
+  const seis = impostorEmpezar(impostorCon(['A', 'B', 'C', 'D', 'E', 'F'], { impostores: 2 }));
+  assert.equal(seis.impostores.length, 2);
+  assert.notEqual(seis.impostores[0], seis.impostores[1]);
+  const seisUno = impostorEmpezar(impostorCon(['A', 'B', 'C', 'D', 'E', 'F']));
+  assert.equal(seisUno.impostores.length, 1);
+});
+
+test('Impostor: el reparto pasa por todos y luego empieza la ronda', () => {
+  let s = impostorEmpezar(impostorCon(['Ana', 'Beto', 'Caro', 'Dani']));
+  s = impostorRepartir(s);
+  assert.equal(s.phase, 'ronda');
+  assert.ok(s.empieza >= 0 && s.empieza < 4);
+});
+
+test('Impostor: si votan a otra persona gana el impostor con +3', () => {
+  let s = impostorRepartir(impostorEmpezar(impostorCon(['Ana', 'Beto', 'Caro', 'Dani'])));
+  const imp = s.impostores[0];
+  const inocente = (imp + 1) % 4;
+  s = impostorVotar(s, [inocente]);
+  assert.equal(s.phase, 'resultado');
+  assert.equal(s.gana, 'impostor');
+  assert.equal(s.pillado, false);
+  s.puntos.forEach((p, i) => assert.equal(p, i === imp ? 3 : 0));
+});
+
+test('Impostor: atrapado y no adivina gana el grupo (+1 a cada uno)', () => {
+  let s = impostorRepartir(impostorEmpezar(impostorCon(['Ana', 'Beto', 'Caro', 'Dani'])));
+  const imp = s.impostores[0];
+  s = impostorVotar(s, [imp]);
+  assert.equal(s.phase, 'adivina');
+  s = impostor.applyAction(s, { type: 'guess', ok: false }).state;
+  assert.equal(s.phase, 'resultado');
+  assert.equal(s.gana, 'grupo');
+  s.puntos.forEach((p, i) => assert.equal(p, i === imp ? 0 : 1));
+});
+
+test('Impostor: atrapado pero adivina la palabra gana el impostor con +2', () => {
+  let s = impostorRepartir(impostorEmpezar(impostorCon(['Ana', 'Beto', 'Caro', 'Dani'])));
+  const imp = s.impostores[0];
+  s = impostorVotar(s, [imp]);
+  s = impostor.applyAction(s, { type: 'guess', ok: true }).state;
+  assert.equal(s.gana, 'impostor');
+  s.puntos.forEach((p, i) => assert.equal(p, i === imp ? 2 : 0));
+});
+
+test('Impostor: la siguiente ronda trae otra palabra', () => {
+  let s = impostorRepartir(impostorEmpezar(impostorCon(['Ana', 'Beto', 'Caro'])));
+  const primeraId = s.usadas.at(-1);
+  const primera = s.palabra.t;
+  s = impostorVotar(s, [(s.impostores[0] + 1) % 3]);
+  s = impostor.applyAction(s, { type: 'next' }).state;
+  assert.equal(s.phase, 'reparto');
+  assert.equal(s.ronda, 2);
+  assert.equal(s.turnoReparto, 0);
+  assert.equal(s.gana, null);
+  assert.notEqual(s.usadas.at(-1), primeraId);
+  assert.notEqual(s.palabra.t, primera);
+  assert.equal(s.impostores.length, 1);
 });

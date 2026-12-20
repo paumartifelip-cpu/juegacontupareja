@@ -1,7 +1,8 @@
 /* Juegos de familia: Sobremesa y ¿Quién es más probable? (mismos colores que sus portadas) */
 body[data-game='sobremesa'] { --scene: linear-gradient(#a8283c, #a8283c); }
 body[data-game='quienEsMas'] { --scene: linear-gradient(#1f8a7a, #1f8a7a); }
-body:is([data-game='sobremesa'], [data-game='quienEsMas']) #btn-toggle-bot { display: none; }
+body[data-game='impostor'] { --scene: linear-gradient(#c2185b, #c2185b); }
+body:is([data-game='sobremesa'], [data-game='quienEsMas'], [data-game='impostor']) #btn-toggle-bot { display: none; }
 
 .fm {
   --crema: #fdeccb;
@@ -122,5 +123,21 @@ body:is([data-game='sobremesa'], [data-game='quienEsMas']) #btn-toggle-bot { dis
 .qm-ranking li b { font-size: 20px; }
 .qm-ranking li small { font-size: 12px; opacity: .8; }
 .qm-ranking li.is-top { background: #f3c451; color: var(--tinta); }
+
+/* El Impostor Mexicano */
+.fm-impostor { --fondo: #c2185b; --acento: #9c1249; }
+.im-carta { --tipo: #9c1249; }
+.im-es-impostor { --tipo: #9c1249; }
+.im-icono { width: 84px; height: 84px; }
+.im-dorso .im-icono { width: 70px; height: 70px; }
+.im-dorso em { font-size: 26px; text-align: center; padding: 0 10px; }
+.im-pasos { margin: 0; padding-left: 22px; text-align: left; font-size: 16px; line-height: 1.45; display: flex; flex-direction: column; gap: 8px; }
+.im-orden { font-weight: 800; font-size: 15px; opacity: .8; }
+.im-pillado b { color: #f3c451; }
+.im-sub b { color: #f3c451; }
+.im-desvela { width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.im-desvela summary { list-style: none; margin: 0 auto 14px; }
+.im-desvela summary::-webkit-details-marker { display: none; }
+.im-desvela[open] summary { display: none; }
 
 @media (prefers-reduced-motion: reduce) { .fm * { animation: none !important; transition: none !important; } }

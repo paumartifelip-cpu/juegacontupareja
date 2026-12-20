@@ -10,6 +10,7 @@ import * as oroAndes from './games/oroAndes.js';
 import * as fugaCarcel from './games/fugaCarcel.js';
 import * as sobremesa from './games/sobremesa.js';
 import * as quienEsMas from './games/quienEsMas.js';
+import * as impostor from './games/impostor.js';
 
 export const GAMES = {
   oroAndes: {
@@ -160,6 +161,21 @@ export const GAMES = {
     color: '#1f8a7a',
     grad: 'linear-gradient(155deg, #34a594 0%, #1f8a7a 100%)',
     btnBg: '#1f8a7a',
+    darkText: false,
+  },
+  impostor: {
+    id: 'impostor',
+    mod: impostor,
+    cover: 'assets/cover-impostor.jpg',
+    icon: 'assets/icon-impostor.jpg',
+    guide: 'assets/icon-impostor.jpg',
+    name: 'El Impostor Mexicano',
+    short: 'El Impostor Mexicano',
+    kind: 'En grupo',
+    meta: 'Uno no sabe la palabra',
+    color: '#c2185b',
+    grad: 'linear-gradient(155deg, #d9437a 0%, #c2185b 100%)',
+    btnBg: '#c2185b',
     darkText: false,
   },
 };
@@ -353,5 +369,24 @@ export const HOW_TO = {
       { n: '3', title: 'Elige la noche', body: 'Navidad, Nochevieja o cualquier día: cada noche tiene sus propias preguntas. Las que ya salieron no se repiten en las próximas partidas.' },
     ],
     win: 'Al acabar las preguntas, quien tenga más puntos se lleva la corona de la noche. Y quien menos, el «expediente limpio».',
+  },
+  impostor: {
+    image: 'assets/icon-impostor.jpg',
+    goal: 'Todos reciben la misma palabra secreta menos el impostor, que no la sabe. Hay que descubrir quién es… sin regalarle la palabra. De 3 a 16 personas, con un solo celular.',
+    turn: {
+      title: 'Cada ronda',
+      items: [
+        'El celular pasa de mano en mano: cada quien toca su nombre, mira su palabra a escondidas y lo esconde.',
+        'Al impostor le sale «Eres el impostor» (y, si quieren, la categoría como pista).',
+        'Por turnos, cada quien dice una sola palabra relacionada. Ni muy obvia ni muy rara.',
+        'Discuten y, a la de tres, todos señalan. Se marca en el celular a quién votaron.',
+      ],
+    },
+    steps: [
+      { n: '1', title: 'Si lo atrapan', body: 'El impostor tiene una última oportunidad: decir cuál cree que era la palabra. Si acierta, gana él.' },
+      { n: '2', title: 'Puntos', body: 'Si gana el grupo, todos menos el impostor suman 1. Si gana el impostor, suma 2 (o 3 si nadie lo descubrió).' },
+      { n: '3', title: 'Dos impostores', body: 'Desde 6 personas puede haber 2 impostores, que se conocen entre sí. Entonces hay que votar a dos.' },
+    ],
+    win: 'Jueguen las rondas que quieran. Al terminar, gana quien tenga más puntos.',
   },
 };
