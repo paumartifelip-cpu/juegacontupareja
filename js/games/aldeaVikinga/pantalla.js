@@ -51,7 +51,7 @@ function shopTile(c, { reason = '', count = null, tappable = false, kind = 'card
   return `
     <${tag} class="av-tile ${kind === 'crew' ? 'is-crew' : ''} ${reason ? 'is-off' : ''}" style="--c:${col.fondo};--t:${col.texto}"
       ${tappable ? `data-pick="${kind}:${c.id}"` : ''} aria-label="${escapeHtml(`${c.nombre}. ${col.nombre}. Cuesta ${c.coste}. ${c.texto}${reason ? `. ${reason}` : ''}`)}">
-      <span class="av-t-dib"><img src="${c.img}" alt="" loading="lazy">${dice}${coin(c.coste, 'av-t-cost')}${soldOut ? '<span class="av-t-agotado">Agotada</span>' : ''}</span>
+      <span class="av-t-dib"><img src="${c.img}" alt="" loading="lazy">${dice}${coin(c.coste, 'av-t-cost')}${reason ? `<span class="av-t-agotado">${escapeHtml(soldOut ? 'Agotada' : reason)}</span>` : (soldOut ? '<span class="av-t-agotado">Agotada</span>' : '')}</span>
       <span class="av-t-nombre">${escapeHtml(c.nombre)}</span>
       <span class="av-t-efecto">${escapeHtml(c.texto)}</span>
     </${end}>`;
@@ -231,12 +231,12 @@ export function renderGame(container, s, ctx) {
   const marketCards = CARTAS.slice().sort((a, b) => a.dados[0] - b.dados[0] || a.coste - b.coste);
   const marketHtml = marketCards.map(c => {
     const reason = building ? cardReason(s, turn, c.id) : '';
-    return shopTile(c, { reason, count: market[c.id] ?? 0, tappable: building && !reason });
+    return shopTile(c, { reason, count: market[c.id] ?? 0, tappable: !finished });
   }).join('');
   const crewHtml = PERSONAJES.map(p => {
     const owned = !!crew[turn]?.[p.id];
     const reason = building ? crewReason(s, turn, p.id) : (owned ? 'Ya reclutado' : '');
-    return shopTile(p, { reason, tappable: building && !reason, kind: 'crew' });
+    return shopTile(p, { reason, tappable: !finished, kind: 'crew' });
   }).join('');
   const marketBody = `<div class="av-shop-grid">${marketHtml}${crewHtml}</div>`;
   const marketSec = finished ? '' : building ? `
@@ -275,17 +275,22 @@ export function renderGame(container, s, ctx) {
 
   // ---- Confirmación de compra (hoja inferior) ----
   let sheet = '';
-  if (pick && building) {
+  if (pick && !finished) {
     const item = pick.kind === 'card' ? CARTA[pick.id] : PERSONAJE[pick.id];
     if (item) {
       const verb = pick.kind === 'card' ? 'Construir' : 'Reclutar a';
+      const why = building ? (pick.kind === 'card' ? cardReason(s, turn, pick.id) : crewReason(s, turn, pick.id)) : '';
+      const canBuy = building && !why;
+      const msg = canBuy ? `Te quedarán ${coin((coins[turn] ?? 0) - item.coste)}`
+        : building ? `<b class="av-sheet-why">${escapeHtml(why)}</b>`
+        : 'Podrás comprar en tu turno, después de tirar los dados.';
       sheet = `
         <div class="av-sheet-bg" data-act="cancelPick"></div>
-        <div class="av-sheet" role="dialog" aria-label="Confirmar compra">
+        <div class="av-sheet" role="dialog" aria-label="${canBuy ? 'Confirmar compra' : 'Ver carta'}">
           <div class="av-sheet-card"><img class="av-carta-img" src="${item.carta}" alt="${escapeHtml(`${item.nombre}. Cuesta ${item.coste}. ${item.texto}`)}"></div>
-          <p>Te quedarán ${coin((coins[turn] ?? 0) - item.coste)}</p>
-          <button type="button" class="av-btn is-main" data-act="confirmPick">${verb} ${escapeHtml(item.nombre)} por ${item.coste}</button>
-          <button type="button" class="av-btn" data-act="cancelPick">Cancelar</button>
+          <p>${msg}</p>
+          ${canBuy ? `<button type="button" class="av-btn is-main" data-act="confirmPick">${verb} ${escapeHtml(item.nombre)} por ${item.coste}</button>` : ''}
+          <button type="button" class="av-btn" data-act="cancelPick">${canBuy ? 'Cancelar' : 'Cerrar'}</button>
         </div>`;
     }
   }

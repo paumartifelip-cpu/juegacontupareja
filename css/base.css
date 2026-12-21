@@ -1027,9 +1027,11 @@ body.appstore-body {
   flex-direction: column;
   gap: 6px;
   max-width: calc(100vw - 36px);
+  pointer-events: none;
 }
 
 .toast {
+  pointer-events: none;
   background: var(--ink);
   color: #fff;
   padding: 10px 16px;
@@ -1236,3 +1238,12 @@ body.appstore-body {
 .room-code b { font-size: 2.5rem; line-height: 1.1; letter-spacing: 0.18em; margin-right: -0.18em; }
 .store-pill-room { white-space: nowrap; }
 body:has(.room-code) #pill-room { display: none; }
+
+/* Pantallas muy estrechas (Galaxy Fold cerrado, 280px): la barra de arriba baja de línea en vez de salirse */
+@media (max-width: 340px) {
+  .compact-game-bar { flex-wrap: wrap !important; }
+  .compact-game-actions { flex-wrap: wrap; gap: 6px; }
+}
+
+/* Selector de modo de la portada: tamaño cómodo para el dedo */
+.own-mp { min-height: 40px; }
