@@ -267,11 +267,12 @@ button.av-tile:active { transform: scale(0.96); }
   color: var(--ink);
   animation: av-up 0.2s ease-out;
 }
-.av-sheet-card { width: min(230px, 62vw); }
+.av-sheet-card { width: min(300px, 72vw, calc((92vh - 190px) * 0.6667)); }
+.av-carta-img { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 16px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3); }
 .av-sheet p { font-size: 17px; }
 .av-sheet .av-btn { flex: none; width: 100%; }
 .av-sheet .av-btn:not(.is-main) { background: #e8e1d4; }
-@keyframes av-up { from { transform: translateY(40px); opacity: 0; } }
+@keyframes av-up { from { transform: translateY(40px); } }
 
 /* ---- Fin ---- */
 .av-end { display: grid; justify-items: center; gap: 10px; padding: 22px 16px; background: #fffaf2; color: var(--ink); text-align: center; }

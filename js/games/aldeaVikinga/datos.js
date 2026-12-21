@@ -40,7 +40,7 @@ export const CARTAS = [
   { id: 'banquetes', nombre: 'Casa de banquetes',    color: 'naranja',  dados: [9, 10],  coste: 3, icono: 'cuerno',  copias: 6, efecto: { tipo: 'rivalPaga', plata: 2 }, texto: 'El rival te paga 2' },
   { id: 'huerto',    nombre: 'Huerto de manzanos',   color: 'azul',     dados: [10],     coste: 3, icono: 'espiga',  copias: 6, efecto: { tipo: 'banco', plata: 3 },     texto: '+3 de plata' },
   { id: 'mercado',   nombre: 'Mercado del puerto',   color: 'amarillo', dados: [11, 12], coste: 2, icono: 'balanza', copias: 6, efecto: { tipo: 'porIcono', plata: 2, iconos: ['espiga'] }, texto: '+2 por cada Cebada y Huerto' },
-].map(c => ({ ...c, img: `assets/aldea/${c.id}.jpg` }));
+].map(c => ({ ...c, img: `assets/aldea/${c.id}.jpg`, carta: `assets/aldea/carta-${c.id}.jpg` }));
 
 export const CARTA = Object.fromEntries(CARTAS.map(c => [c.id, c]));
 
@@ -55,6 +55,6 @@ export const PERSONAJES = [
   { id: 'mercader',  nombre: 'El Mercader',  coste: 10, texto: 'Tus hornos, puestos y tabernas dan +1' },
   { id: 'berserker', nombre: 'El Berserker', coste: 16, texto: 'Si sacas dobles, juegas otra vez' },
   { id: 'vidente',   nombre: 'La Vidente',   coste: 22, texto: 'Una vez por turno, repite la tirada' },
-].map(p => ({ ...p, color: 'blanco', img: `assets/aldea/${p.id}.jpg` }));
+].map(p => ({ ...p, color: 'blanco', img: `assets/aldea/${p.id}.jpg`, carta: `assets/aldea/carta-${p.id}.jpg` }));
 
 export const PERSONAJE = Object.fromEntries(PERSONAJES.map(p => [p.id, p]));

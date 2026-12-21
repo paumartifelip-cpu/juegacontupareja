@@ -41,25 +41,6 @@ function crewReason(s, who, id) {
 }
 
 // ---- Piezas ----
-function bigCard(c, { reason = '', count = null, tappable = false, selected = false, kind = 'card' } = {}) {
-  const col = COLORES[c.color] || COLORES.blanco;
-  const off = reason ? 'is-off' : '';
-  const tag = tappable ? 'button type="button"' : 'div';
-  const end = tappable ? 'button' : 'div';
-  const dice = kind === 'card' ? `<span class="av-dado">${diceLabel(c)}</span>` : '';
-  const left = count !== null ? `<span class="av-left">Quedan ${count}</span>` : '';
-  return `
-    <${tag} class="av-card ${kind === 'crew' ? 'is-crew' : ''} ${off} ${selected ? 'is-sel' : ''}" style="--c:${col.fondo};--t:${col.texto}"
-      ${tappable ? `data-pick="${kind}:${c.id}"` : ''} aria-label="${escapeHtml(`${c.nombre}. ${col.nombre}. Cuesta ${c.coste}. ${c.texto}`)}">
-      <span class="av-dib"><img src="${c.img}" alt="" loading="lazy">${dice}${coin(c.coste, 'av-cost')}</span>
-      <span class="av-nombre">${escapeHtml(c.nombre)}</span>
-      <span class="av-cuando">${escapeHtml(col.nombre)} · ${escapeHtml(col.cuando)}</span>
-      <span class="av-efecto">${escapeHtml(c.texto)}</span>
-      ${left}
-      ${reason ? `<span class="av-why">${escapeHtml(reason)}</span>` : ''}
-    </${end}>`;
-}
-
 // Casilla compacta del mercado: todo el mercado cabe en una pantalla sin desplazarse.
 function shopTile(c, { reason = '', count = null, tappable = false, kind = 'card' } = {}) {
   const col = COLORES[c.color] || COLORES.blanco;
@@ -301,7 +282,7 @@ export function renderGame(container, s, ctx) {
       sheet = `
         <div class="av-sheet-bg" data-act="cancelPick"></div>
         <div class="av-sheet" role="dialog" aria-label="Confirmar compra">
-          <div class="av-sheet-card">${bigCard(item, { kind: pick.kind })}</div>
+          <div class="av-sheet-card"><img class="av-carta-img" src="${item.carta}" alt="${escapeHtml(`${item.nombre}. Cuesta ${item.coste}. ${item.texto}`)}"></div>
           <p>Te quedarán ${coin((coins[turn] ?? 0) - item.coste)}</p>
           <button type="button" class="av-btn is-main" data-act="confirmPick">${verb} ${escapeHtml(item.nombre)} por ${item.coste}</button>
           <button type="button" class="av-btn" data-act="cancelPick">Cancelar</button>
