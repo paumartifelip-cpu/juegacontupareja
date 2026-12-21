@@ -646,33 +646,38 @@ function paint() {
   if (state.currentGameId && state.gameState) {
     const g = GAMES[state.currentGameId];
     const inOnline = inSession();
-    appEl.innerHTML = `
-      <div class="compact-game-bar">
-        <div class="game-view-tabs" style="margin-bottom:0;">
-          <button type="button" class="gvt-btn ${state.gameTab === 'play' ? 'active' : ''}" id="tab-play">Jugar</button>
-          <button type="button" class="gvt-btn ${state.gameTab === 'howto' ? 'active' : ''}" id="tab-howto">Cómo jugar</button>
+    // La barra y el contenedor del juego se conservan mientras sigues en la misma partida:
+    // así el juego puede actualizar solo lo que cambia y las cartas no parpadean.
+    const shellKey = [state.currentGameId, state.gameTab, inOnline, state.playMode].join('|');
+    if (!appEl.querySelector('#game-mount') || appEl.dataset.shell !== shellKey) {
+      appEl.innerHTML = `
+        <div class="compact-game-bar">
+          <div class="game-view-tabs" style="margin-bottom:0;">
+            <button type="button" class="gvt-btn ${state.gameTab === 'play' ? 'active' : ''}" id="tab-play">Jugar</button>
+            <button type="button" class="gvt-btn ${state.gameTab === 'howto' ? 'active' : ''}" id="tab-howto">Cómo jugar</button>
+          </div>
+          <div class="compact-game-actions">
+            ${!inOnline ? `
+              <button type="button" class="ghost-btn" id="btn-toggle-bot">
+                ${state.playMode === 'bot' ? 'Cambiar a en pareja' : 'Cambiar a vs máquina'}
+              </button>
+            ` : ''}
+            <button type="button" class="ghost-btn" id="btn-in-game-back">‹ Inicio</button>
+          </div>
         </div>
-        <div class="compact-game-actions">
-          ${!inOnline ? `
-            <button type="button" class="ghost-btn" id="btn-toggle-bot">
-              ${state.playMode === 'bot' ? 'Cambiar a en pareja' : 'Cambiar a vs máquina'}
-            </button>
-          ` : ''}
-          <button type="button" class="ghost-btn" id="btn-in-game-back">‹ Inicio</button>
-        </div>
-      </div>
 
-      <div id="game-mount"></div>
-    `;
-    appEl.querySelector('#btn-in-game-back')?.addEventListener('click', goHome);
-    appEl.querySelector('#tab-play')?.addEventListener('click', () => { state.gameTab = 'play'; renderCurrent(); });
-    appEl.querySelector('#tab-howto')?.addEventListener('click', () => { state.gameTab = 'howto'; renderCurrent(); });
-    appEl.querySelector('#btn-toggle-bot')?.addEventListener('click', () => {
-      setOfflineMode(state.playMode === 'bot' ? 'local' : 'bot');
-      renderCurrent();
-      scheduleBotIfNeeded();
-    });
-
+        <div id="game-mount"></div>
+      `;
+      appEl.querySelector('#btn-in-game-back')?.addEventListener('click', goHome);
+      appEl.querySelector('#tab-play')?.addEventListener('click', () => { state.gameTab = 'play'; renderCurrent(); });
+      appEl.querySelector('#tab-howto')?.addEventListener('click', () => { state.gameTab = 'howto'; renderCurrent(); });
+      appEl.querySelector('#btn-toggle-bot')?.addEventListener('click', () => {
+        setOfflineMode(state.playMode === 'bot' ? 'local' : 'bot');
+        renderCurrent();
+        scheduleBotIfNeeded();
+      });
+      appEl.dataset.shell = shellKey;
+    }
     const mount = appEl.querySelector('#game-mount');
     if (state.gameTab === 'howto') {
       const h = HOW_TO[state.currentGameId];

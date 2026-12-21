@@ -49,9 +49,9 @@ function shopTile(c, { reason = '', count = null, tappable = false, kind = 'card
   const dice = kind === 'card' ? `<span class="av-t-dado">${diceLabel(c)}</span>` : '';
   const soldOut = kind === 'card' && count === 0;
   return `
-    <${tag} class="av-tile ${kind === 'crew' ? 'is-crew' : ''} ${reason ? 'is-off' : ''}" style="--c:${col.fondo};--t:${col.texto}"
+    <${tag} data-k="t-${c.id}" class="av-tile ${kind === 'crew' ? 'is-crew' : ''} ${reason ? 'is-off' : ''}" style="--c:${col.fondo};--t:${col.texto}"
       ${tappable ? `data-pick="${kind}:${c.id}"` : ''} aria-label="${escapeHtml(`${c.nombre}. ${col.nombre}. Cuesta ${c.coste}. ${c.texto}${reason ? `. ${reason}` : ''}`)}">
-      <span class="av-t-dib"><img src="${c.img}" alt="" loading="lazy">${dice}${coin(c.coste, 'av-t-cost')}${reason ? `<span class="av-t-agotado">${escapeHtml(soldOut ? 'Agotada' : reason)}</span>` : (soldOut ? '<span class="av-t-agotado">Agotada</span>' : '')}</span>
+      <span class="av-t-dib"><img src="${c.img}" alt="">${dice}${coin(c.coste, 'av-t-cost')}${reason ? `<span class="av-t-agotado">${escapeHtml(soldOut ? 'Agotada' : reason)}</span>` : (soldOut ? '<span class="av-t-agotado">Agotada</span>' : '')}</span>
       <span class="av-t-nombre">${escapeHtml(c.nombre)}</span>
       <span class="av-t-efecto">${escapeHtml(c.texto)}</span>
     </${end}>`;
@@ -64,9 +64,9 @@ function miniCard(id, n, { tappable = false, selected = false, data = '' } = {})
   const tag = tappable ? 'button type="button"' : 'div';
   const end = tappable ? 'button' : 'div';
   return `
-    <${tag} class="av-mini ${selected ? 'is-sel' : ''}" style="--c:${col.fondo};--t:${col.texto}" ${data}
+    <${tag} data-k="m-${id}" class="av-mini ${selected ? 'is-sel' : ''}" style="--c:${col.fondo};--t:${col.texto}" ${data}
       title="${escapeHtml(`${c.nombre} (${col.nombre})`)}" aria-label="${escapeHtml(`${c.nombre}, ${col.nombre}, dado ${diceLabel(c)}, tienes ${n}`)}">
-      <img src="${c.img}" alt="" loading="lazy">
+      <img src="${c.img}" alt="">
       <span class="av-mini-dado">${diceLabel(c)}</span>
       ${n > 1 ? `<span class="av-mini-n">×${n}</span>` : ''}
     </${end}>`;
@@ -106,6 +106,72 @@ function eventLines(s, viewer, names) {
     return `<li>${label}${label && txt ? ': ' : ''}${txt}</li>`;
   }).filter(Boolean);
   return { lines, net };
+}
+
+// ---- Pintado sin parpadeo ----
+// En vez de borrar y recrear toda la pantalla, se actualiza solo lo que cambia: las imágenes
+// se quedan cargadas, los desplegables abiertos siguen abiertos y las animaciones no se repiten.
+function syncAttrs(from, to) {
+  for (const a of [...from.attributes]) {
+    if (from.tagName === 'DETAILS' && a.name === 'open') continue;
+    if (!to.hasAttribute(a.name)) from.removeAttribute(a.name);
+  }
+  for (const a of [...to.attributes]) if (from.getAttribute(a.name) !== a.value) from.setAttribute(a.name, a.value);
+}
+function morphChildren(parent, next) {
+  const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') : null);
+  const keyed = new Map();
+  for (const o of parent.childNodes) { const k = keyOf(o); if (k) keyed.set(k, o); }
+  const news = [...next.childNodes];
+  news.forEach((n, i) => {
+    const o = parent.childNodes[i] || null;
+    const k = keyOf(n);
+    if (k) {
+      const m = keyed.get(k);
+      if (m && m.nodeName === n.nodeName) {
+        keyed.delete(k);
+        if (m !== o) parent.insertBefore(m, o);
+        syncAttrs(m, n);
+        morphChildren(m, n);
+      } else parent.insertBefore(n, o);
+      return;
+    }
+    if (!o || keyOf(o)) { parent.insertBefore(n, o); return; }
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) { parent.replaceChild(n, o); return; }
+    if (o.nodeType === 3 || o.nodeType === 8) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+    if (o.nodeType === 1) { syncAttrs(o, n); morphChildren(o, n); }
+  });
+  while (parent.childNodes.length > news.length) parent.lastChild.remove();
+}
+function paint(container, html) {
+  const canMorph = typeof document !== 'undefined' && container && container.childNodes && typeof container.appendChild === 'function';
+  if (!canMorph) { container.innerHTML = html; return; }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html.trim();
+  morphChildren(container, tpl.content);
+}
+
+// Todas las imágenes se cargan una vez al principio para que no aparezcan de golpe.
+let preloaded = false;
+function preloadImages() {
+  if (preloaded || typeof Image === 'undefined') return;
+  preloaded = true;
+  for (const c of [...CARTAS, ...PERSONAJES]) for (const src of [c.img, c.carta]) { const im = new Image(); im.src = src; }
+}
+
+let handlers = null;        // acciones de la última pintada; el escuchador único las usa
+function bindOnce(container) {
+  if (!container || typeof container.addEventListener !== 'function' || container.__avBound) return;
+  container.__avBound = true;
+  container.addEventListener('click', (ev) => {
+    const el = ev.target && ev.target.closest ? ev.target.closest('[data-act],[data-pick],[data-give],[data-take]') : null;
+    if (!el || !container.contains(el) || !handlers || !el.closest('.av')) return;
+    if (el.disabled) return;
+    if (el.dataset.act) handlers.act[el.dataset.act]?.();
+    else if (el.dataset.pick) handlers.pick(el.dataset.pick);
+    else if (el.dataset.give) handlers.give(el.dataset.give);
+    else if (el.dataset.take) handlers.take(el.dataset.take);
+  });
 }
 
 // ---- Pantalla ----
@@ -248,7 +314,7 @@ export function renderGame(container, s, ctx) {
       ${marketBody}
     </section>` : `
     <details class="av-panel av-market">
-      <summary>Ver el mercado</summary>
+      <summary><span>Ver el mercado <small class="av-sum-hint">toca una carta para leerla</small></span></summary>
       ${marketBody}
     </details>`;
 
@@ -264,13 +330,13 @@ export function renderGame(container, s, ctx) {
         ${PERSONAJES.map(p => {
           const on = !!crew[viewer]?.[p.id];
           return `<div class="av-crew-one ${on ? 'on' : ''} ${popId === p.id && s.bought?.who === viewer ? 'pop' : ''}">
-            <img src="${p.img}" alt="" loading="lazy">
-            <b>${escapeHtml(p.nombre)}</b>
+            <img src="${p.img}" alt="">
+            <b>${escapeHtml(p.nombre.replace(/^(La|El) /, ''))}</b>
             <small>${on ? 'Reclutado' : `Cuesta ${p.coste}`}</small>
           </div>`;
         }).join('')}
       </div>
-      <div class="av-strip is-wrap av-mine-cards">${myCards.map(id => `<span class="${popId === id && s.bought?.who === viewer ? 'pop' : ''}">${miniCard(id, cities[viewer][id])}</span>`).join('') || '<span class="av-empty">Sin edificios</span>'}</div>
+      <div class="av-strip is-wrap av-mine-cards">${myCards.map(id => `<span data-k="w-${id}" class="${popId === id && s.bought?.who === viewer ? 'pop' : ''}">${miniCard(id, cities[viewer][id])}</span>`).join('') || '<span class="av-empty">Sin edificios</span>'}</div>
     </section>`;
 
   // ---- Confirmación de compra (hoja inferior) ----
@@ -310,25 +376,23 @@ export function renderGame(container, s, ctx) {
       </section>`;
   }
 
-  container.innerHTML = `
+  paint(container, `
     <div class="av ${pick ? 'has-sheet' : ''}">
-      ${rivalBar}
-      ${end}
-      ${status}
-      ${diceArea}
-      ${events}
-      ${trade}
-      ${marketSec}
-      ${myVillage}
+      <div class="av-slot" data-k="rival">${rivalBar}</div>
+      <div class="av-slot" data-k="end">${end}</div>
+      <div class="av-slot" data-k="status">${status}</div>
+      <div class="av-slot" data-k="dice">${diceArea}</div>
+      <div class="av-slot" data-k="events">${events}</div>
+      <div class="av-slot" data-k="trade">${trade}</div>
+      <div class="av-slot" data-k="market">${marketSec}</div>
+      <div class="av-slot" data-k="mine">${myVillage}</div>
       ${typeof restart === 'function' ? '<button type="button" class="av-restart" data-act="restart">Reiniciar partida</button>' : ''}
-      ${sheet}
-    </div>`;
+      <div class="av-slot" data-k="sheet">${sheet}</div>
+    </div>`);
 
   // ---- Eventos ----
-  const on = (sel, fn) => {
-    const els = container.querySelectorAll ? container.querySelectorAll(sel) : [];
-    for (const el of els) el.addEventListener('click', (ev) => fn(el, ev));
-  };
+  preloadImages();
+  bindOnce(container);
   const act = {
     roll1: () => dispatch({ type: 'roll', count: 1 }),
     roll2: () => dispatch({ type: 'roll', count: 2 }),
@@ -349,12 +413,10 @@ export function renderGame(container, s, ctx) {
       else dispatch({ type: 'recruit', crew: p.id });
     },
   };
-  on('[data-act]', (el) => act[el.dataset.act]?.());
-  on('[data-pick]', (el) => {
-    const [kind, id] = el.dataset.pick.split(':');
-    pick = { kind, id };
-    rerender();
-  });
-  on('[data-give]', (el) => { tradeSel.give = el.dataset.give; rerender(); });
-  on('[data-take]', (el) => { tradeSel.take = el.dataset.take; rerender(); });
+  handlers = {
+    act,
+    pick: (v) => { const [kind, id] = v.split(':'); pick = { kind, id }; rerender(); },
+    give: (v) => { tradeSel.give = v; rerender(); },
+    take: (v) => { tradeSel.take = v; rerender(); },
+  };
 }
