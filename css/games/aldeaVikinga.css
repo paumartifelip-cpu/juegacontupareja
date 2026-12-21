@@ -1,6 +1,9 @@
 /* Aldea Vikinga: fiordo de fondo y paneles oscuros encima para que todo se lea.
-   Pensado para el móvil en vertical (390px): una sola columna; en escritorio, centrada a 560px.
-   Cada carta es de UN solo color (sin bordes de otro color) y lleva escrito su tipo: el color nunca es la única pista. */
+   Pantalla dividida, sin desplazarse:
+     móvil (vertical): rival arriba · mercado · tus cartas en abanico · barra con dados y botones
+     ordenador / horizontal: mercado a la izquierda y tus cartas grandes a la derecha.
+   Todas las cartas son la carta entera (forma de carta). El tamaño lo ajusta fit() en pantalla.js
+   según el hueco que hay, con --cw (mercado) y --w (tu mano). */
 body[data-game='aldeaVikinga'] { --scene: url('../../assets/aldea/tablero.jpg'); }
 @media (min-aspect-ratio: 1/1) {
   body[data-game='aldeaVikinga'] { --scene: url('../../assets/aldea/tablero-ancho.jpg'); }
@@ -14,11 +17,13 @@ html body[data-game='aldeaVikinga'] { background-color: #1d3b5c; }
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   width: 100%;
-  max-width: 560px;
+  max-width: 620px;
+  height: var(--av-h, calc(100dvh - 80px));
   margin: 0 auto;
-  padding: 8px 10px 40px;
+  padding: 0 4px;
+  overflow: hidden;
   color: #fff;
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 16px;
@@ -28,15 +33,16 @@ html body[data-game='aldeaVikinga'] { background-color: #1d3b5c; }
 .av *, .av *::before, .av *::after { box-sizing: border-box; }
 .av-slot { display: contents; }
 .av h2, .av h3, .av p, .av ul { margin: 0; }
-.av h3 { font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 800; }
-.av h3 small { margin-left: 6px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; opacity: 0.8; }
+.av h3 { font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 800; }
 .av button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .av button:disabled { cursor: default; }
 .av img { display: block; }
-body:has(.chat-dock:not(.hidden)) .av { padding-bottom: 96px; }
 
-.av-panel { padding: 12px; border-radius: 18px; background: var(--panel); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
-.av-empty { font-size: 15px; opacity: 0.7; padding: 6px 2px; }
+.av-panel { padding: 8px 10px; border-radius: 16px; background: var(--panel); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.av-empty { font-size: 14px; opacity: 0.7; padding: 4px 2px; }
+.av-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.av-h small { font-size: 13px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av-h small .av-coin { font-size: 12px; }
 
 /* Moneda dorada (misma que en las cartas) */
 .av-coin {
@@ -53,40 +59,75 @@ body:has(.chat-dock:not(.hidden)) .av { padding-bottom: 96px; }
   line-height: 1;
   vertical-align: middle;
 }
-.av-coin-md { font-size: 19px; }
-.av-coin-lg { font-size: 28px; border-width: 3px; }
+.av-coin-md { font-size: 16px; }
+.av-coin-lg { font-size: 22px; border-width: 3px; }
 
-/* ---- Rival ---- */
-.av-rival { padding: 10px 12px; }
-.av-rival-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.av-rival-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
-.av-rival-name.is-turn::after { content: ' · juega'; color: var(--gold); font-size: 15px; }
-.av-dots { display: flex; gap: 5px; }
-.av-dot { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.45); color: rgba(255, 255, 255, 0.5); font-size: 15px; font-weight: 900; }
+/* ---- Carta (forma de carta) ---- */
+.av-c {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 60px;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: 8% / 5.3%;
+  background: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+.av-c img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.av-c.is-off img { filter: grayscale(0.7) brightness(0.42); }
+.av-c.is-dim img { filter: grayscale(1) brightness(0.45); }
+.av-c.is-pile::before, .av-c.is-pile::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #e9dcc2; border: 1px solid rgba(0, 0, 0, 0.3); }
+.av-c.is-pile::before { transform: translate(2px, 2px); }
+.av-c.is-pile::after { transform: translate(4px, 4px); }
+.av-c.is-off.is-pile::before, .av-c.is-off.is-pile::after { background: #4a4a4a; }
+.av-c-why { position: absolute; left: 3%; right: 3%; top: 50%; translate: 0 -50%; padding: 2px 0; border-radius: 6px; background: rgba(0, 0, 0, 0.82); color: #fff; font-size: clamp(9px, calc(var(--cw, 60px) * 0.2), 14px); font-weight: 900; line-height: 1.05; text-align: center; overflow-wrap: anywhere; }
+.av-c-why b { font-size: 1.25em; }
+.av-c-n { position: absolute; right: -5px; top: -6px; z-index: 2; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 99px; background: var(--gold); color: var(--ink); border: 2px solid var(--ink); font-size: 12px; font-weight: 900; line-height: 1; }
+button.av-c:active { transform: scale(0.95); }
+.av-c.is-hit { outline: 3px solid var(--gold); outline-offset: 1px; }
+.av-c.is-sel { outline: 4px solid var(--gold); outline-offset: 2px; }
+
+/* ---- Rival (arriba, una franja) ---- */
+.av-rival { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.av-rival-name { min-width: 0; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.av-rival-name.is-turn::after { content: ' · juega'; color: var(--gold); font-size: 13px; }
+.av-dots { display: flex; gap: 3px; }
+.av-dot { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.45); color: rgba(255, 255, 255, 0.55); font-size: 11px; font-weight: 900; }
 .av-dot.on { border: 2px solid var(--ink); background: var(--gold); color: var(--ink); }
+.av-rival-cards { flex: 1; min-width: 0; display: flex; justify-content: flex-end; gap: 5px; overflow-x: auto; padding: 6px 6px 3px 2px; scrollbar-width: none; }
+.av-rival-cards::-webkit-scrollbar { display: none; }
+.av-rival .av-c { width: 30px; }
+.av-rival .av-c-n { min-width: 17px; height: 17px; font-size: 10px; right: -4px; top: -5px; border-width: 1.5px; }
+.av-restart { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 17px; line-height: 1; }
 
-/* Fila de minicartas (rival, tu aldea, cambio) */
-.av-strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
-.av-strip.is-wrap { flex-wrap: wrap; overflow: visible; }
-.av-mini { position: relative; flex: none; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--c); color: var(--t); }
-.av-mini img { width: 100%; height: 100%; object-fit: cover; }
-.av-mini-dado { position: absolute; left: 3px; bottom: 3px; padding: 1px 5px; border-radius: 7px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 900; line-height: 1.2; }
-.av-mini-n { position: absolute; right: 3px; top: 3px; padding: 0 6px; border-radius: 99px; background: var(--gold); color: var(--ink); border: 2px solid var(--ink); font-size: 15px; font-weight: 900; line-height: 1.2; }
-button.av-mini { width: 68px; height: 68px; }
-.av-mini.is-sel { outline: 4px solid var(--gold); outline-offset: 2px; }
+/* ---- Mercado (pequeño) ---- */
+.av-mk { flex: 1.05 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px 8px; }
+.av-mk.is-buy { box-shadow: 0 0 0 2px var(--gold), 0 6px 20px rgba(0, 0, 0, 0.25); }
+.av-mk-grid { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px; }
+.av-mk-grid > .av-c { width: var(--cw, 44px); }
 
-/* ---- Qué toca ---- */
-.av-status { display: grid; justify-items: center; gap: 4px; padding: 12px; border-radius: 18px; background: var(--panel); text-align: center; }
-.av-status small { font-size: 15px; opacity: 0.85; }
-.av-status h2 { font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif; font-size: 27px; font-weight: 800; line-height: 1.1; }
-.av-status.is-mine h2 { color: var(--gold); }
-.av-extra { padding: 4px 12px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 900; }
+/* ---- Tu aldea: tu mano de cartas, grande ---- */
+.av-me { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; }
+.av-me-top { flex: none; display: flex; align-items: center; gap: 8px; }
+.av-mine-coins { display: flex; align-items: center; }
+.av-me-crew { margin-left: auto; display: flex; gap: 5px; }
+.av-me-crew .av-c { width: clamp(26px, 5.5dvh, 46px); }
+.av-fan { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; padding: 6px; container-type: inline-size; }
+.av-fan-i { flex: none; display: block; width: var(--w, 80px); }
+.av-fan-i + .av-fan-i { margin-left: clamp(calc(var(--w, 80px) * -0.7), calc((100cqw - var(--n) * var(--w, 80px)) / max(var(--n) - 1, 1)), 10px); }
+.av-fan-i:nth-child(odd) { rotate: -2.5deg; }
+.av-fan-i:nth-child(even) { rotate: 2.5deg; translate: 0 -3px; }
+.av-fan-i .av-c { width: 100%; }
+.av-fan-i .av-c-n { min-width: 26px; height: 26px; font-size: 14px; }
+.av-fan-i:has(button:active) { z-index: 3; }
 
-/* ---- Dados ---- */
-.av-dice { display: grid; gap: 12px; }
-.av-dice-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
-.av-die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 68px; height: 68px; padding: 10px; border-radius: 16px; background: #fff; box-shadow: 0 4px 0 #c9c2b6; }
-.av-die i { display: block; width: 12px; height: 12px; margin: auto; border-radius: 50%; }
+/* ---- Barra de abajo ---- */
+.av-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; }
+.av-bar-dice { display: flex; gap: 6px; }
+.av-die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 44px; height: 44px; padding: 7px; border-radius: 11px; background: #fff; box-shadow: 0 3px 0 #c9c2b6; }
+.av-die i { display: block; width: 8px; height: 8px; margin: auto; border-radius: 50%; }
 .av-die i.on { background: var(--ink); }
 .av-die.shake { animation: av-shake 0.55s ease-out; }
 @keyframes av-shake {
@@ -96,168 +137,32 @@ button.av-mini { width: 68px; height: 68px; }
   80% { transform: rotate(-5deg); }
   100% { transform: rotate(0) scale(1); }
 }
-.av-total { display: grid; justify-items: center; line-height: 1; }
-.av-total small { font-size: 15px; opacity: 0.8; }
-.av-total b { font-size: 40px; color: var(--gold); }
-.av-total em { margin-top: 4px; font-style: normal; font-size: 15px; padding: 2px 8px; border-radius: 99px; background: #fff; color: var(--ink); }
+.av-status { flex: 1 1 130px; min-width: 0; display: grid; gap: 1px; line-height: 1.15; }
+.av-status small { font-size: 13.5px; opacity: 0.9; }
+.av-status b { font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 800; }
+.av-bar.is-mine .av-status b { color: var(--gold); }
+.av-extra { justify-self: start; padding: 1px 8px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 12px; font-weight: 900; }
+.av-link { padding: 0 2px; border: 0; background: none; color: #fff; font-size: 13.5px; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---- Botones ---- */
-.av-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-.av-btn { flex: 1 1 140px; min-height: 52px; padding: 8px 14px; border: 0; border-radius: 16px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 800; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); transition: transform 0.1s; }
+.av-btns { display: flex; gap: 6px; }
+.av-btns.is-many { flex-basis: 100%; }
+.av-btn { flex: 1 0 auto; min-height: 48px; padding: 6px 16px; border: 0; border-radius: 14px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 800; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); transition: transform 0.1s; }
 .av-btn.is-main { background: var(--gold); }
 .av-btn:not(:disabled):active { transform: translateY(2px); box-shadow: none; }
 .av-btn:disabled { opacity: 0.45; }
-
-/* ---- Cobros ---- */
-.av-events h3 { margin-bottom: 6px; }
-.av-events ul { padding: 0; list-style: none; display: grid; gap: 4px; font-size: 16px; }
-.av-events li { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); }
-.av-net { margin-top: 8px; font-size: 17px; text-align: center; }
 .av .pos { color: var(--gold); font-weight: 900; }
 .av .neg { color: #fff; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; }
 
-/* ---- El Thing ---- */
-.av-trade { display: grid; gap: 8px; }
-.av-trade-sum { font-size: 16px; text-align: center; }
-
-/* ---- Mercado ---- */
-.av-market { display: grid; gap: 10px; }
-.av-market { padding: 8px; }
-.av-market summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.12); font-size: 17px; font-weight: 800; cursor: pointer; list-style: none; }
-.av-market summary::-webkit-details-marker { display: none; }
-.av-market summary::after { content: ''; width: 10px; height: 10px; border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(45deg) translateY(-3px); transition: transform 0.2s; }
-.av-market[open] summary::after { transform: rotate(-135deg) translateY(-3px); }
-.av-market[open] summary { margin-bottom: 4px; }
-.av-market-head { display: flex; align-items: center; justify-content: space-between; }
-.av-pass { width: 100%; }
-.av-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-
-/* Carta grande: un solo color, dibujo, nombre, tipo y efecto en franja blanca */
-.av-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
-  margin: 0;
-  padding: 0 0 10px;
-  border: 0;
-  border-radius: 18px;
-  overflow: hidden;
-  background: var(--c);
-  color: var(--t);
-  text-align: center;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
-}
-.av-card.is-crew { background: #fff; color: var(--ink); }
-.av-dib { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; }
-.av-dib img { width: 100%; height: 100%; object-fit: cover; }
-.av-dado, .av-cost { position: absolute; top: 7px; display: grid; place-items: center; height: 38px; min-width: 38px; padding: 0 6px; border: 2px solid var(--ink); font-size: 18px; font-weight: 900; color: var(--ink); }
-.av-dado { left: 7px; border-radius: 11px; background: #fff; }
-.av .av-cost { right: 7px; border-radius: 50%; }
-.av-nombre { padding: 6px 8px 2px; font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 800; line-height: 1.1; }
-.av-cuando { padding: 0 6px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
-.av-card.is-crew .av-cuando { display: none; }
-.av-efecto { margin: 7px 8px 0; padding: 7px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.95); color: var(--ink); font-size: 15px; font-weight: 800; line-height: 1.2; }
-.av-card.is-crew .av-efecto { background: #f1ede4; }
-.av-left { margin-top: 6px; font-size: 14px; font-weight: 800; opacity: 0.9; }
-button.av-card:not(.is-off):active { transform: scale(0.97); }
-.av-card.is-sel { outline: 4px solid #fff; outline-offset: 3px; }
-.av-card.is-off > :not(.av-why) { opacity: 0.38; }
-.av-card.is-off { background: color-mix(in srgb, var(--c) 55%, #0b1626); }
-.av-card.is-crew.is-off { background: #6b6f78; }
-.av-why { position: absolute; left: 50%; top: 32%; translate: -50% -50%; padding: 6px 12px; border-radius: 99px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 900; white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4); }
-
-/* ---- Tu aldea ---- */
-.av-mine { display: grid; gap: 10px; }
-.av-mine-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.av-mine-top h3 small { display: block; margin: 0; }
-.av-mine-coins { display: flex; align-items: center; gap: 6px; font-size: 15px; }
-.av-crew { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.av-crew-one { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); text-align: center; }
-.av-crew-one img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #fff; filter: grayscale(1) brightness(0.55); }
-.av-crew-one b { max-width: 100%; font-size: 11.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.av-crew-one small { font-size: 12px; opacity: 0.8; white-space: nowrap; }
-.av-crew-one.on { background: #fff; color: var(--ink); }
-.av-crew-one.on img { filter: none; }
-.av-crew-one.on small { opacity: 1; font-weight: 900; }
-.av-mine-cards .av-mini { width: 70px; height: 70px; }
-
 /* Carta recién comprada */
-.av .pop { display: inline-block; animation: av-pop 0.6s ease-out; }
+.av .pop { animation: av-pop 0.6s ease-out; }
 @keyframes av-pop {
   0% { transform: scale(0.4); }
   60% { transform: scale(1.15); }
   100% { transform: scale(1); }
 }
 
-/* ---- Tienda a pantalla completa: las 19 casillas caben sin desplazarse ---- */
-.av-shop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(980px, 100%);
-  margin: 0 auto;
-  padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));
-  box-sizing: border-box;
-  background: rgba(8, 22, 44, 0.94);
-  color: #fff;
-}
-.av-shop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.av-shop-head h3 { font-size: 19px; }
-.av-shop-head small { display: block; font-size: 13px; font-weight: 700; opacity: 0.9; }
-.av-shop-pass { flex: none; min-height: 44px; padding: 6px 18px; }
-.av-shop-grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 6px;
-}
-.av-market .av-shop-grid { grid-auto-rows: 150px; }
-.av-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--c);
-  color: var(--t);
-  text-align: center;
-  font: inherit;
-}
-.av-tile.is-crew { box-shadow: inset 0 0 0 2px var(--ink); }
-.av-tile.is-off { background: color-mix(in srgb, var(--c) 35%, #101b2c); color: #fff; }
-.av-tile.is-off .av-t-dib img { filter: grayscale(0.75) brightness(0.5); }
-.av-tile.is-off .av-t-nombre { opacity: 0.85; }
-.av-tile.is-off .av-t-efecto { background: rgba(255, 255, 255, 0.18); color: #fff; }
-.av-tile.is-off .av-t-dado { opacity: 0.7; }
-button.av-tile:active { transform: scale(0.96); }
-.av-t-dib { position: relative; flex: 1; min-height: 0; }
-.av-t-dib img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.av-t-dado, .av-t-cost { position: absolute; top: 3px; min-width: 22px; height: 22px; display: grid; place-items: center; font-size: 13px; font-weight: 900; line-height: 1; border: 2px solid var(--ink); box-sizing: border-box; color: var(--ink); }
-.av-t-dado { left: 3px; padding: 0 4px; border-radius: 7px; background: #fff; }
-.av .av-t-cost { right: 3px; width: 22px; padding: 0; border-radius: 50%; background: var(--gold); }
-.av-t-agotado { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 2px 0; border-radius: 6px; font-size: 11px; font-weight: 900; line-height: 1.1; color: #fff; background: rgba(0, 0, 0, 0.78); }
-.av-sheet-why { color: #b3261e; font-size: 18px; }
-.av-t-nombre { padding: 2px 3px 0; font-size: 11.5px; font-weight: 900; line-height: 1.1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.av-t-efecto { margin: 2px 3px 3px; padding: 2px 3px; border-radius: 7px; background: rgba(255, 255, 255, 0.95); color: var(--ink); font-size: 10.5px; font-weight: 800; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-@media (min-width: 700px) {
-  .av-shop-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
-  .av-t-nombre { font-size: 14px; }
-  .av-t-efecto { font-size: 13px; }
-  .av-t-dado, .av-t-cost { min-width: 28px; height: 28px; font-size: 16px; }
-  .av .av-t-cost { width: 28px; }
-}
-
-/* ---- Confirmar compra (hoja inferior) ---- */
+/* ---- Hojas encima: carta grande, El Thing, cobros y fin ---- */
 .av-sheet-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.55); }
 .av-sheet {
   position: fixed;
@@ -279,33 +184,56 @@ button.av-tile:active { transform: scale(0.96); }
 }
 .av-sheet-card { width: min(300px, 72vw, calc((92vh - 190px) * 0.6667)); }
 .av-carta-img { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 16px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3); }
-.av-sheet p { font-size: 17px; }
-.av-sheet .av-btn { flex: none; width: 100%; }
+.av-sheet p { font-size: 17px; text-align: center; }
+.av-sheet > .av-btn { flex: none; width: 100%; }
 .av-sheet .av-btn:not(.is-main) { background: #e8e1d4; }
+.av-sheet-why { color: #b3261e; font-size: 18px; }
 @keyframes av-up { from { transform: translateY(40px); } }
 
-/* ---- Fin ---- */
-.av-end { display: grid; justify-items: center; gap: 10px; padding: 22px 16px; background: #fffaf2; color: var(--ink); text-align: center; }
-.av-end h2 { font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif; font-size: 32px; }
-.av-end p { font-size: 17px; }
-.av-end .av-btn { flex: none; width: min(300px, 100%); }
+.av-trade { justify-items: stretch; }
+.av-trade h3 { font-size: 17px; }
+.av-row { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 4px 8px; }
+.av-row .av-c { width: 64px; }
+.av-trade-sum { font-size: 16px; }
+.av-trade .av-btns .av-btn { flex: 1; }
 
-.av-restart { align-self: center; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 99px; background: rgba(8, 18, 34, 0.6); color: #fff; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.av-events { justify-items: stretch; }
+.av-events ul { padding: 0; list-style: none; display: grid; gap: 4px; font-size: 16px; }
+.av-events li { padding: 6px 10px; border-radius: 10px; background: #f1ead9; }
+.av-events .pos { color: #7a5600; }
+.av-events .neg { color: var(--ink); }
+
+.av-end { padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); text-align: center; }
+.av-end h2 { font-family: 'Grandstander', 'Plus Jakarta Sans', sans-serif; font-size: 32px; }
+
+/* ---- Ordenador y móvil en horizontal: pantalla dividida a izquierda y derecha ---- */
+@media (min-width: 700px) and (min-aspect-ratio: 4/3) {
+  .av {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    max-width: 1400px;
+  }
+  .av-rival, .av-bar { grid-column: 1 / -1; }
+  .av-rival .av-c { width: 34px; }
+  .av-me-crew .av-c { width: clamp(30px, 8vh, 60px); }
+  .av-me-top h3 { font-size: 20px; }
+  .av-h h3 { font-size: 20px; }
+}
+@media (min-width: 1000px) and (min-aspect-ratio: 4/3) {
+  .av-status b { font-size: 21px; }
+  .av-die { width: 52px; height: 52px; padding: 9px; }
+  .av-die i { width: 9px; height: 9px; }
+}
+
+@media (max-width: 360px) {
+  .av-dots { display: none; }
+  .av-me-crew { gap: 3px; }
+  .av-status b { font-size: 16px; }
+  .av-btn { padding: 6px 12px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .av-die.shake, .av .pop, .av-sheet { animation: none; }
 }
-
-/* Paneles algo más transparentes y con desenfoque para que se vea el paisaje low poly */
-.av-panel, .av-status { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-@media (max-width: 340px) {
-  .av-crew { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .av-t-nombre { font-size: 10.5px; }
-}
-/* Pantallas bajas (móviles pequeños o en horizontal): el efecto se lee en la carta grande al tocarla */
-@media (max-height: 720px), (max-width: 340px) {
-  .av-shop .av-t-efecto { display: none; }
-  .av-shop .av-t-nombre { padding-bottom: 3px; }
-}
-
-.av-sum-hint { display: block; font-size: 12.5px; font-weight: 700; opacity: 0.75; }
