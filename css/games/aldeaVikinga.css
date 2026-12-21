@@ -2,10 +2,13 @@
    Pensado para el móvil en vertical (390px): una sola columna; en escritorio, centrada a 560px.
    Cada carta es de UN solo color (sin bordes de otro color) y lleva escrito su tipo: el color nunca es la única pista. */
 body[data-game='aldeaVikinga'] { --scene: url('../../assets/aldea/tablero.jpg'); }
+@media (min-aspect-ratio: 1/1) {
+  body[data-game='aldeaVikinga'] { --scene: url('../../assets/aldea/tablero-ancho.jpg'); }
+}
 html body[data-game='aldeaVikinga'] { background-color: #1d3b5c; }
 
 .av {
-  --panel: rgba(8, 18, 34, 0.78);
+  --panel: rgba(8, 22, 44, 0.66);
   --ink: #2a1d14;
   --gold: #ffd23f;
   box-sizing: border-box;
@@ -220,3 +223,6 @@ button.av-card:not(.is-off):active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
   .av-die.shake, .av .pop, .av-sheet { animation: none; }
 }
+
+/* Paneles algo más transparentes y con desenfoque para que se vea el paisaje low poly */
+.av-panel, .av-status { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
