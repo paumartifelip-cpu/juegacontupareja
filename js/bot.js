@@ -11,6 +11,8 @@ import { canBuy, hasEmptyBoardCell, totalTokens } from './games/ladronesManta.js
 import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js';
 import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js';
 import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js';
+import { ingresosPrevistos as aldeaPrevistos, puedeComprar as aldeaPuedeComprar, puedeReclutar as aldeaPuedeReclutar, cartasCambiables as aldeaCambiables } from './games/aldeaVikinga/reglas.js';
+import { CARTAS as ALDEA_CARTAS, CARTA as ALDEA_CARTA, PERSONAJES as ALDEA_PERSONAJES } from './games/aldeaVikinga/datos.js';
 import { getLegalPawnMoves as getFugaMoves, shortestPath as fugaShortestPath, canPlaceWall as fugaCanPlaceWall, SIZE as FUGA_SIZE } from './games/fugaCarcel.js';
 
 // ---- 1. Cita Sorpresa (Flow / Player 1) ----
@@ -764,6 +766,93 @@ export function pickFugaCarcelAction(s) {
   return { type: 'move', x: bestMove.x, y: bestMove.y };
 }
 
+// ---- Aldea Vikinga (Machi Koro a dos) ----
+// Probabilidad de cada total con 1 o 2 dados.
+const ALDEA_PROB = (() => {
+  const uno = Array(13).fill(0);
+  const dos = Array(13).fill(0);
+  for (let a = 1; a <= 6; a++) {
+    uno[a] += 1 / 6;
+    for (let b = 1; b <= 6; b++) dos[a + b] += 1 / 36;
+  }
+  return { 1: uno, 2: dos };
+})();
+
+// Plata esperada para "yo" cuando tira "quien" con n dados.
+function aldeaEsperado(s, yo, quien, n) {
+  let e = 0;
+  for (let t = 1; t <= 12; t++) {
+    const p = ALDEA_PROB[n][t];
+    if (p) e += p * aldeaPrevistos(s, t, quien).deltas[yo];
+  }
+  return e;
+}
+
+function aldeaMejoresDados(s, quien) {
+  if (!s.crew[quien].navegante) return 1;
+  return aldeaEsperado(s, quien, quien, 2) > aldeaEsperado(s, quien, quien, 1) ? 2 : 1;
+}
+
+// Plata esperada por ronda (mi turno + turno del rival).
+function aldeaRenta(s, yo) {
+  const rival = 1 - yo;
+  return aldeaEsperado(s, yo, yo, aldeaMejoresDados(s, yo)) + aldeaEsperado(s, yo, rival, aldeaMejoresDados(s, rival));
+}
+
+export function pickAldeaVikingaAction(s) {
+  const yo = s.turn;
+  const rival = 1 - yo;
+  if (s.phase === 'finished') return { type: 'newGame' };
+
+  if (s.phase === 'roll') return { type: 'roll', count: aldeaMejoresDados(s, yo) };
+
+  if (s.phase === 'reroll') {
+    const n = aldeaMejoresDados(s, yo);
+    const ahora = aldeaPrevistos(s, s.total, yo).deltas;
+    const media = aldeaEsperado(s, yo, yo, n);
+    if (ahora[yo] < media - 1 || (ahora[yo] <= 0 && ahora[rival] > 0)) return { type: 'reroll', count: n };
+    return { type: 'keep' };
+  }
+
+  if (s.phase === 'trade') {
+    const mias = aldeaCambiables(s, yo);
+    const suyas = aldeaCambiables(s, rival);
+    if (!mias.length || !suyas.length) return { type: 'skipTrade' };
+    const give = mias.reduce((a, b) => (ALDEA_CARTA[b].coste < ALDEA_CARTA[a].coste ? b : a));
+    const take = suyas.reduce((a, b) => (ALDEA_CARTA[b].coste > ALDEA_CARTA[a].coste ? b : a));
+    if (ALDEA_CARTA[take].coste <= ALDEA_CARTA[give].coste) return { type: 'skipTrade' };
+    return { type: 'trade', give, take };
+  }
+
+  if (s.phase === 'build') {
+    // 1) Reclutar al siguiente personaje si llega (Navegante > Mercader > Berserker > Vidente).
+    const siguiente = ALDEA_PERSONAJES.find(p => !s.crew[yo][p.id]);
+    if (siguiente && aldeaPuedeReclutar(s, yo, siguiente.id).ok) return { type: 'recruit', crew: siguiente.id };
+
+    // 2) Si casi llega al siguiente personaje, ahorra.
+    if (siguiente && siguiente.coste - s.coins[yo] <= 3 && s.crew[yo].navegante) return { type: 'pass' };
+
+    // 3) Comprar la carta que más plata esperada añade por moneda gastada.
+    const base = aldeaRenta(s, yo);
+    let mejor = null;
+    let mejorValor = 0;
+    for (const c of ALDEA_CARTAS) {
+      if (!aldeaPuedeComprar(s, yo, c.id).ok) continue;
+      const t = {
+        ...s,
+        coins: s.coins.map((v, i) => (i === yo ? v - c.coste : v)),
+        cities: s.cities.map((city, i) => (i === yo ? { ...city, [c.id]: (city[c.id] || 0) + 1 } : city)),
+      };
+      const gana = aldeaRenta(t, yo) - base;
+      const valor = gana / Math.sqrt(c.coste);
+      if (gana > 0.05 && valor > mejorValor) { mejorValor = valor; mejor = c.id; }
+    }
+    if (mejor) return { type: 'build', card: mejor };
+    return { type: 'pass' };
+  }
+  return null;
+}
+
 export function pickBotAction(gameId, state) {
   if (gameId === 'citaSorpresa') return pickCitaSorpresaAction(state);
   if (gameId === 'ito') return pickItoBotAction(state);
@@ -773,5 +862,6 @@ export function pickBotAction(gameId, state) {
   if (gameId === 'guerraRebajas') return pickGuerraRebajasAction(state);
   if (gameId === 'oroAndes') return pickOroAndesAction(state);
   if (gameId === 'fugaCarcel') return pickFugaCarcelAction(state);
+  if (gameId === 'aldeaVikinga') return pickAldeaVikingaAction(state);
   return null;
 }

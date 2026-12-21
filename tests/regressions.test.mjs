@@ -15,6 +15,7 @@ import * as rebajas from '../js/games/guerraRebajas.js';
 import * as oro from '../js/games/oroAndes.js';
 import * as fuga from '../js/games/fugaCarcel.js';
 import * as impostor from '../js/games/impostor.js';
+import * as aldea from '../js/games/aldeaVikinga/reglas.js';
 
 test('Pulpos: las piezas se tapan al empezar y al cambiar de turno', () => {
   let s = pulpos.applyAction(pulpos.createInitialState(), { type: 'startBattle' }, 0).state;
@@ -597,4 +598,175 @@ test('Impostor: la siguiente ronda trae otra palabra', () => {
   assert.notEqual(s.usadas.at(-1), primeraId);
   assert.notEqual(s.palabra.t, primera);
   assert.equal(s.impostores.length, 1);
+});
+
+// ---- Aldea Vikinga ----
+// Dados fijos: devuelve el valor de azar que da cada cara pedida.
+function aldeaDados(...caras) {
+  const cola = caras.map(c => (c - 1) / 6 + 0.01);
+  aldea._fijarAzar(() => (cola.length ? cola.shift() : 0.5));
+}
+function aldeaBase(turn = 0) {
+  aldea._fijarAzar(() => (turn === 0 ? 0.1 : 0.9));
+  const s = aldea.createInitialState();
+  aldea._fijarAzar();
+  return s;
+}
+
+test('Aldea: las naranjas cobran antes que azules y amarillas (quien tira con 0 no paga)', () => {
+  const s = aldeaBase(0);
+  s.coins = [0, 0];
+  s.cities[1] = { cebada: 1, horno: 1, taberna: 1 };
+  aldeaDados(3);
+  const r = aldea.applyAction(s, { type: 'roll', count: 1 }, 0).state;
+  assert.deepEqual(r.coins, [1, 0]);
+  assert.equal(r.events[0].card, 'taberna');
+  assert.equal(r.events[0].amount, 0);
+  assert.equal(r.events[1].card, 'horno');
+  assert.equal(r.phase, 'build');
+  aldea._fijarAzar();
+});
+
+test('Aldea: las copias multiplican y el pago se corta en lo que se tiene', () => {
+  const s = aldeaBase(0);
+  s.coins = [3, 0];
+  s.cities[1] = { cebada: 1, horno: 1, banquetes: 2 };
+  aldeaDados(4, 6);
+  s.crew[0].navegante = true;
+  const r = aldea.applyAction(s, { type: 'roll', count: 2 }, 0).state;
+  assert.equal(r.total, 10);
+  assert.deepEqual(r.coins, [0, 3]);
+  const t = aldeaBase(0);
+  t.cities[0] = { cebada: 3, horno: 1 };
+  aldeaDados(1);
+  assert.equal(aldea.applyAction(t, { type: 'roll', count: 1 }, 0).state.coins[0], 6);
+  aldea._fijarAzar();
+});
+
+test('Aldea: el Mercader da +1 por copia solo a hogaza y cuerno', () => {
+  const s = aldeaBase(0);
+  s.crew[0].mercader = true;
+  s.cities[0] = { cebada: 1, horno: 2, redil: 1 };
+  aldeaDados(2);
+  const r = aldea.applyAction(s, { type: 'roll', count: 1 }, 0).state;
+  assert.equal(r.coins[0], 3 + 1 + 4); // redil +1 (sin extra), 2 hornos x (1+1)
+  const t = aldeaBase(0);
+  t.crew[1].mercader = true;
+  t.cities[1] = { cebada: 1, horno: 1, taberna: 2 };
+  aldeaDados(3);
+  // Debe 2 x (1+1) = 4, solo tiene 3: paga 3 y luego cobra su horno.
+  assert.deepEqual(aldea.applyAction(t, { type: 'roll', count: 1 }, 0).state.coins, [1, 6]);
+  aldea._fijarAzar();
+});
+
+test('Aldea: Telar y Mercado cuentan solo las cartas propias', () => {
+  const s = aldeaBase(0);
+  s.crew[0].navegante = true;
+  s.cities[0] = { cebada: 2, horno: 1, redil: 1, telar: 1, huerto: 1, mercado: 1 };
+  s.cities[1] = { cebada: 1, horno: 1, redil: 5 };
+  aldeaDados(3, 4);
+  assert.equal(aldea.applyAction(s, { type: 'roll', count: 2 }, 0).state.coins[0], 3 + 3);
+  aldeaDados(5, 6);
+  assert.equal(aldea.applyAction(s, { type: 'roll', count: 2 }, 0).state.coins[0], 3 + 2 * 3);
+  aldea._fijarAzar();
+});
+
+test('Aldea: hazañas máximo una, el mercado no baja de 0 y sin Navegante no hay 2 dados', () => {
+  let s = aldeaBase(0);
+  s.coins = [100, 0];
+  s.phase = 'build';
+  s = aldea.applyAction(s, { type: 'build', card: 'festin' }, 0).state;
+  s.turn = 0; s.phase = 'build';
+  const r = aldea.applyAction(s, { type: 'build', card: 'festin' }, 0);
+  assert.equal(r.state.cities[0].festin, 1);
+  assert.equal(r.toast, 'Ya tienes una');
+  s.market.cebada = 0;
+  assert.equal(aldea.applyAction(s, { type: 'build', card: 'cebada' }, 0).toast, 'No quedan');
+  assert.equal(aldea.puedeComprar({ ...s, coins: [1, 0] }, 0, 'mina').motivo, 'Te faltan 5 de plata');
+  s.phase = 'roll';
+  assert.equal(aldea.applyAction(s, { type: 'roll', count: 2 }, 0).state, s);
+  assert.equal(aldea.applyAction(s, { type: 'roll', count: 1 }, 1).state, s);
+});
+
+test('Aldea: dobles con Berserker dan otro turno (y sin él no)', () => {
+  const s = aldeaBase(0);
+  s.crew[0].navegante = true;
+  s.crew[0].berserker = true;
+  aldeaDados(3, 3);
+  let r = aldea.applyAction(s, { type: 'roll', count: 2 }, 0).state;
+  assert.equal(r.doubles, true);
+  r = aldea.applyAction(r, { type: 'pass' }, 0).state;
+  assert.equal(r.turn, 0);
+  assert.equal(r.extraTurn, true);
+  assert.equal(r.phase, 'roll');
+  s.crew[0].berserker = false;
+  aldeaDados(3, 3);
+  r = aldea.applyAction(aldea.applyAction(s, { type: 'roll', count: 2 }, 0).state, { type: 'pass' }, 0).state;
+  assert.equal(r.turn, 1);
+  assert.equal(r.extraTurn, false);
+  aldea._fijarAzar();
+});
+
+test('Aldea: la Vidente repite una sola vez por turno y el cobro espera', () => {
+  const s = aldeaBase(0);
+  s.crew[0].vidente = true;
+  aldeaDados(5, 1);
+  let r = aldea.applyAction(s, { type: 'roll', count: 1 }, 0).state;
+  assert.equal(r.phase, 'reroll');
+  assert.equal(r.coins[0], 3);
+  r = aldea.applyAction(r, { type: 'reroll' }, 0).state;
+  assert.equal(r.total, 1);
+  assert.equal(r.coins[0], 4);
+  assert.equal(r.phase, 'build');
+  assert.equal(aldea.applyAction(r, { type: 'reroll' }, 0).state, r);
+  aldea._fijarAzar();
+});
+
+test('Aldea: el Thing no cambia hazañas y cambia una copia de cada', () => {
+  const s = aldeaBase(0);
+  s.cities[0] = { cebada: 1, horno: 1, thing: 1, festin: 1 };
+  s.cities[1] = { cebada: 1, horno: 1, mina: 2, saqueo: 1 };
+  s.coins = [3, 10];
+  aldeaDados(6);
+  let r = aldea.applyAction(s, { type: 'roll', count: 1 }, 0).state;
+  assert.equal(r.phase, 'trade');
+  assert.deepEqual(r.coins, [5, 8]);
+  assert.equal(aldea.applyAction(r, { type: 'trade', give: 'festin', take: 'mina' }, 0).state, r);
+  assert.equal(aldea.applyAction(r, { type: 'trade', give: 'horno', take: 'saqueo' }, 0).state, r);
+  r = aldea.applyAction(r, { type: 'trade', give: 'horno', take: 'mina' }, 0).state;
+  assert.equal(r.phase, 'build');
+  assert.equal(r.cities[0].mina, 1);
+  assert.equal(r.cities[0].horno, undefined);
+  assert.equal(r.cities[1].mina, 1);
+  assert.equal(r.cities[1].horno, 2);
+  aldea._fijarAzar();
+});
+
+test('Aldea: reclutar a los 4 personajes acaba la partida', () => {
+  const s = aldeaBase(1);
+  s.crew[1] = { navegante: true, mercader: true, berserker: true, vidente: false };
+  s.coins[1] = 22;
+  s.phase = 'build';
+  const r = aldea.applyAction(s, { type: 'recruit', crew: 'vidente' }, 1);
+  assert.equal(r.state.phase, 'finished');
+  assert.equal(r.state.winner, 1);
+  assert.equal(r.sound, 'win');
+  assert.equal(r.state.coins[1], 0);
+  assert.equal(aldea.puedeReclutar(r.state, 1, 'vidente').motivo, 'Ya la tienes');
+});
+
+test('Aldea: la máquina siempre propone una jugada válida', () => {
+  for (let g = 0; g < 10; g++) {
+    let s = aldea.createInitialState();
+    let guard = 0;
+    while (s.phase !== 'finished' && guard++ < 2000) {
+      const a = pickBotAction('aldeaVikinga', s);
+      const next = aldea.applyAction(s, a, s.turn).state;
+      assert.notEqual(next, s, `jugada rechazada en fase ${s.phase}: ${JSON.stringify(a)}`);
+      assert.ok(next.coins.every(c => c >= 0));
+      assert.ok(Object.values(next.market).every(n => n >= 0));
+      s = next;
+    }
+    assert.equal(s.phase, 'finished');
+  }
 });

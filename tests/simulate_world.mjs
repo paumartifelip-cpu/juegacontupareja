@@ -22,6 +22,11 @@ import * as pu from '../js/games/pulpos.js';
 import * as gr from '../js/games/guerraRebajas.js';
 import * as oa from '../js/games/oroAndes.js';
 import * as fc from '../js/games/fugaCarcel.js';
+import * as av from '../js/games/aldeaVikinga/reglas.js';
+
+// La pantalla de Aldea Vikinga va en otro archivo; si existe, también se prueba a pintarla.
+let avPantalla = null;
+try { avPantalla = await import('../js/games/aldeaVikinga/pantalla.js'); } catch { avPantalla = null; }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -643,6 +648,42 @@ function runGlobalTournament() {
     report.fugaCarcel = { games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, stuck };
   }
 
+  // 9. Aldea Vikinga / Machi Koro a dos (50 partidas, la máquina juega por los dos)
+  {
+    let finished = 0, p0Wins = 0, p1Wins = 0, firstWins = 0, stuck = 0, turns = 0, maxTurns = 0, renderErrors = 0;
+    const avMod = avPantalla && typeof avPantalla.renderGame === 'function' ? { ...av, renderGame: avPantalla.renderGame } : null;
+    for (let g = 0; g < GAMES_PER_TYPE; g++) {
+      const names = pairNames(g);
+      let s = av.createInitialState();
+      fuzzAll(av, s);
+      let guard = 0;
+      while (s.phase !== 'finished' && guard++ < 1500) {
+        if (avMod && guard % 25 === 1) {
+          try { smokeRenderBothClients('aldeaVikinga', avMod, s, names); } catch { renderErrors++; }
+        }
+        const a = pickBotAction('aldeaVikinga', s);
+        if (!a) { stuck++; break; }
+        const next = av.applyAction(s, a, s.turn).state;
+        if (next === s) { stuck++; break; }
+        assert(next.coins.every(c => Number.isInteger(c) && c >= 0), 'Aldea Vikinga: nunca hay plata negativa');
+        assert(Object.values(next.market).every(n => n >= 0), 'Aldea Vikinga: el mercado nunca baja de 0');
+        s = next;
+      }
+      if (s.phase === 'finished') {
+        finished++;
+        turns += s.turnCount;
+        maxTurns = Math.max(maxTurns, s.turnCount);
+        if (s.winner === 0) p0Wins++; else p1Wins++;
+        if (s.winner === s.first) firstWins++;
+      } else if (guard >= 1500) stuck++;
+    }
+    report.aldeaVikinga = {
+      games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, firstWins, stuck,
+      avgTurns: finished ? +(turns / finished).toFixed(1) : 0, maxTurns,
+      ...(avMod ? { renderErrors } : {}),
+    };
+  }
+
   return report;
 }
 
@@ -701,7 +742,7 @@ console.log('[OK] Suite C: Adversarial Fuzz & Official Rule-Edge Protections');
 const tournament = runGlobalTournament();
 const totalFinished = Object.values(tournament).reduce((a, r) => a + r.finished, 0);
 const totalStuck = Object.values(tournament).reduce((a, r) => a + r.stuck, 0);
-console.log(`[OK] Suite D: Global 50-Country Tournament (${totalFinished}/400 matches finished, ${totalStuck} deadlocks)`);
+console.log(`[OK] Suite D: Global 50-Country Tournament (${totalFinished}/450 matches finished, ${totalStuck} deadlocks)`);
 console.log(JSON.stringify(tournament, null, 2));
 
 const audit = runRepoAudit();

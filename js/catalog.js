@@ -11,6 +11,7 @@ import * as fugaCarcel from './games/fugaCarcel.js';
 import * as sobremesa from './games/sobremesa.js';
 import * as quienEsMas from './games/quienEsMas.js';
 import * as impostor from './games/impostor.js';
+import * as aldeaVikinga from './games/aldeaVikinga.js';
 
 export const GAMES = {
   oroAndes: {
@@ -118,6 +119,21 @@ export const GAMES = {
     btnBg: '#f0b429',
     darkText: true,
   },
+  aldeaVikinga: {
+    id: 'aldeaVikinga',
+    mod: aldeaVikinga,
+    cover: 'assets/cover-aldeaVikinga.jpg',
+    icon: 'assets/icon-aldeaVikinga.jpg',
+    guide: 'assets/icon-aldeaVikinga.jpg',
+    name: 'Aldea Vikinga',
+    short: 'Aldea Vikinga',
+    kind: 'Estrategia',
+    meta: 'Dados, plata y 4 personajes',
+    color: '#1D5FD1',
+    grad: 'linear-gradient(155deg, #3b7ae6 0%, #1D5FD1 100%)',
+    btnBg: '#1D5FD1',
+    darkText: false,
+  },
   fugaCarcel: {
     id: 'fugaCarcel',
     mod: fugaCarcel,
@@ -181,6 +197,26 @@ export const GAMES = {
 };
 
 export const HOW_TO = {
+  aldeaVikinga: {
+    image: 'assets/icon-aldeaVikinga.jpg',
+    goal: 'Cada uno tiene una aldea vikinga. Tiras los dados, tus edificios te dan plata y con la plata construyes más edificios o reclutas personajes. Gana quien reúna antes a los 4 personajes.',
+    turn: {
+      title: 'Tu turno, en 3 pasos',
+      items: [
+        'Tira los dados: al principio 1 dado; con La Navegante puedes tirar 2.',
+        'Cobra: se activan todas las cartas, tuyas y del rival, que tengan el número que ha salido.',
+        'Construye un edificio, recluta un personaje o pasa y guarda la plata.',
+      ],
+    },
+    steps: [
+      { n: '1', title: 'Azul: tierra y mar', body: 'Te dan plata del banco en el turno de cualquiera, también cuando tira el rival.' },
+      { n: '2', title: 'Amarillo: oficios', body: 'Te dan plata del banco, pero solo cuando tiras tú. Algunos cobran por cada carta de un tipo que tengas.' },
+      { n: '3', title: 'Naranja: tabernas', body: 'Cuando el rival saca su número, te paga a ti. Se cobran antes que nada.' },
+      { n: '4', title: 'Negro: hazañas', body: 'Se activan con un 6 en tu turno. Solo puedes tener una de cada.' },
+      { n: '5', title: 'Blanco: personajes', body: 'La Navegante (2 dados), El Mercader (+1 en hornos, puestos y tabernas), El Berserker (dobles: otro turno) y La Vidente (repetir la tirada).' },
+    ],
+    win: 'Gana quien reclute antes a los 4 personajes. Empezáis con 3 de plata, un Campo de cebada y un Horno de pan.',
+  },
   citaSorpresa: {
     image: 'assets/guide-cita.jpg',
     goal: 'Jugáis en equipo, no el uno contra el otro. Tenéis 7 rondas para llegar al restaurante a tiempo, con calma y sin imprevistos. El truco: mientras colocáis los dados, no se puede hablar.',
