@@ -60,6 +60,22 @@ function bigCard(c, { reason = '', count = null, tappable = false, selected = fa
     </${end}>`;
 }
 
+// Casilla compacta del mercado: todo el mercado cabe en una pantalla sin desplazarse.
+function shopTile(c, { reason = '', count = null, tappable = false, kind = 'card' } = {}) {
+  const col = COLORES[c.color] || COLORES.blanco;
+  const tag = tappable ? 'button type="button"' : 'div';
+  const end = tappable ? 'button' : 'div';
+  const dice = kind === 'card' ? `<span class="av-t-dado">${diceLabel(c)}</span>` : '';
+  const soldOut = kind === 'card' && count === 0;
+  return `
+    <${tag} class="av-tile ${kind === 'crew' ? 'is-crew' : ''} ${reason ? 'is-off' : ''}" style="--c:${col.fondo};--t:${col.texto}"
+      ${tappable ? `data-pick="${kind}:${c.id}"` : ''} aria-label="${escapeHtml(`${c.nombre}. ${col.nombre}. Cuesta ${c.coste}. ${c.texto}${reason ? `. ${reason}` : ''}`)}">
+      <span class="av-t-dib"><img src="${c.img}" alt="" loading="lazy">${dice}${coin(c.coste, 'av-t-cost')}${soldOut ? '<span class="av-t-agotado">Agotada</span>' : ''}</span>
+      <span class="av-t-nombre">${escapeHtml(c.nombre)}</span>
+      <span class="av-t-efecto">${escapeHtml(c.texto)}</span>
+    </${end}>`;
+}
+
 function miniCard(id, n, { tappable = false, selected = false, data = '' } = {}) {
   const c = CARTA[id];
   if (!c) return '';
@@ -234,25 +250,21 @@ export function renderGame(container, s, ctx) {
   const marketCards = CARTAS.slice().sort((a, b) => a.dados[0] - b.dados[0] || a.coste - b.coste);
   const marketHtml = marketCards.map(c => {
     const reason = building ? cardReason(s, turn, c.id) : '';
-    return bigCard(c, { reason, count: market[c.id] ?? 0, tappable: building && !reason, selected: pick?.kind === 'card' && pick.id === c.id });
+    return shopTile(c, { reason, count: market[c.id] ?? 0, tappable: building && !reason });
   }).join('');
   const crewHtml = PERSONAJES.map(p => {
     const owned = !!crew[turn]?.[p.id];
     const reason = building ? crewReason(s, turn, p.id) : (owned ? 'Ya reclutado' : '');
-    return bigCard(p, { reason, tappable: building && !reason, selected: pick?.kind === 'crew' && pick.id === p.id, kind: 'crew' });
+    return shopTile(p, { reason, tappable: building && !reason, kind: 'crew' });
   }).join('');
-  const marketBody = `
-    <div class="av-grid">${marketHtml}</div>
-    <h3>Personajes <small>Reúne los 4 para ganar</small></h3>
-    <div class="av-grid">${crewHtml}</div>`;
+  const marketBody = `<div class="av-shop-grid">${marketHtml}${crewHtml}</div>`;
   const marketSec = finished ? '' : building ? `
-    <section class="av-panel av-market is-open">
-      <div class="av-market-head">
-        <h3>Mercado <small>Tienes ${coin(coins[turn] ?? 0)}</small></h3>
+    <section class="av-shop" aria-label="Mercado">
+      <div class="av-shop-head">
+        <h3>Mercado <small>${s.total ? `Sacaste ${s.total} · ` : ''}Tienes ${coin(coins[turn] ?? 0)} · toca una carta</small></h3>
+        <button type="button" class="av-btn av-shop-pass" data-act="pass">Pasar</button>
       </div>
-      <button type="button" class="av-btn av-pass" data-act="pass">Pasar sin construir</button>
       ${marketBody}
-      <button type="button" class="av-btn av-pass" data-act="pass">Pasar sin construir</button>
     </section>` : `
     <details class="av-panel av-market">
       <summary>Ver el mercado</summary>
