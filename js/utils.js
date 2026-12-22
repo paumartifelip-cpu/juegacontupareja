@@ -92,6 +92,12 @@ export function redactStateForPlayer(gameId, rawState, viewerIndex) {
         s.decks[1].map(() => 0),
       ];
     }
+  } else if (gameId === 'fiebreOro') {
+    // La mano del rival y el mazo van boca abajo: solo se sabe cuántas cartas hay.
+    if (s.status !== 'finished' && s.players?.[other]) {
+      s.players[other].hand = s.players[other].hand.map(() => null);
+    }
+    if (Array.isArray(s.deck)) s.deck = s.deck.map(() => null);
   } else if (gameId === 'oroAndes') {
     if (s.phase !== 'finished' && s.phase !== 'roundEnd') {
       const hiddenHand = {};

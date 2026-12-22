@@ -12,8 +12,24 @@ import * as sobremesa from './games/sobremesa.js';
 import * as quienEsMas from './games/quienEsMas.js';
 import * as impostor from './games/impostor.js';
 import * as aldeaVikinga from './games/aldeaVikinga.js';
+import * as fiebreOro from './games/fiebreOro.js';
 
 export const GAMES = {
+  fiebreOro: {
+    id: 'fiebreOro',
+    mod: fiebreOro,
+    cover: 'assets/cover-fiebreOro.jpg',
+    icon: 'assets/icon-fiebreOro.jpg',
+    guide: 'assets/icon-fiebreOro.jpg',
+    name: 'Fiebre del Oro',
+    short: 'Fiebre del Oro',
+    kind: 'Cartas',
+    meta: '106 cartas y 3 colecciones',
+    color: '#C98A12',
+    grad: 'linear-gradient(155deg, #e7ab2c 0%, #b97a0b 100%)',
+    btnBg: '#b97a0b',
+    darkText: false,
+  },
   oroAndes: {
     id: 'oroAndes',
     mod: oroAndes,
@@ -197,6 +213,26 @@ export const GAMES = {
 };
 
 export const HOW_TO = {
+  fiebreOro: {
+    image: 'assets/icon-fiebreOro.jpg',
+    goal: 'California, 1849. Reúne lugares del mismo color para formar colecciones. Gana quien complete antes 3 colecciones de colores distintos.',
+    turn: {
+      title: 'En tu turno',
+      items: [
+        'Roba 2 cartas (5 si no te queda ninguna en la mano).',
+        'Juega hasta 3 cartas: pon lugares en tu mesa, guarda oro en tu banco o juega acciones.',
+        'Al acabar, no puedes tener más de 7 cartas en la mano: descarta las que sobren.',
+      ],
+    },
+    steps: [
+      { n: '1', title: 'Lugares y mapas', body: 'Cada lugar es de un color. En la franja de cada colección pone cuántos lugares necesitas para completarla. Los mapas valen para dos colores, y el Mapa maestro, para cualquiera; puedes cambiarlos de colección en tu turno.' },
+      { n: '2', title: 'Cobrar el paso', body: 'Con una carta de cobro, el rival te paga según cuántos lugares tengas de ese color. Fiebre del oro dobla lo que cobras.' },
+      { n: '3', title: 'Pagar', body: 'Se paga con el oro del banco o con lugares de la mesa. No se da cambio. Si no te llega, pagas con todo lo que tienes.' },
+      { n: '4', title: 'Acciones', body: 'Saltar la parcela roba un lugar suelto. Trato en el saloon cambia un lugar tuyo por uno suyo. Asalto al tren se lleva una colección completa. Cualquier acción se puede guardar como oro.' },
+      { n: '5', title: '¡Ni hablar, forastero!', body: 'Anula una carta que te juegue el rival. El rival puede contestar con otro ¡Ni hablar!' },
+    ],
+    win: 'Gana al momento quien tenga 3 colecciones completas de colores distintos.',
+  },
   aldeaVikinga: {
     image: 'assets/icon-aldeaVikinga.jpg',
     goal: 'Cada uno tiene una aldea vikinga. Tiras los dados, tus edificios te dan plata y con la plata construyes más edificios o reclutas personajes. Gana quien reúna antes a los 4 personajes.',

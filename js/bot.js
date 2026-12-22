@@ -12,6 +12,8 @@ import { getLegalMoves as getPulposMoves, PIECE_INFO } from './games/pulpos.js';
 import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from './games/guerraRebajas.js';
 import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js';
 import { ingresosPrevistos as aldeaPrevistos, puedeComprar as aldeaPuedeComprar, puedeReclutar as aldeaPuedeReclutar, cartasCambiables as aldeaCambiables } from './games/aldeaVikinga/reglas.js';
+import * as FO from './games/fiebreOro/reglas.js';
+import { CARTA as FO_CARTA, COLECCIONES as FO_COL, ORDEN_COLECCIONES as FO_ORDEN } from './games/fiebreOro/datos.js';
 import { CARTAS as ALDEA_CARTAS, CARTA as ALDEA_CARTA, PERSONAJES as ALDEA_PERSONAJES } from './games/aldeaVikinga/datos.js';
 import { getLegalPawnMoves as getFugaMoves, shortestPath as fugaShortestPath, canPlaceWall as fugaCanPlaceWall, SIZE as FUGA_SIZE } from './games/fugaCarcel.js';
 
@@ -853,6 +855,107 @@ export function pickAldeaVikingaAction(s) {
   return null;
 }
 
+// ---------- Fiebre del Oro ----------
+function foProgreso(p, col) { return ((p.mesa[col] || []).length) / FO_COL[col].size; }
+function foMejorColor(p, cols) {
+  let best = cols[0], bv = -1;
+  for (const c of cols) {
+    const n = (p.mesa[c] || []).length; if (n >= FO_COL[c].size) continue;
+    const v = foProgreso(p, c) + FO_COL[c].rentas[FO_COL[c].rentas.length - 1] / 100;
+    if (v > bv) { bv = v; best = c; }
+  }
+  return best;
+}
+function pickFiebreOroAction(s) {
+  if (!s || s.status === 'finished') return null;
+  const i = FO.getActor(s); const p = s.players[i]; const r = s.players[1 - i];
+  const pd = s.pending;
+  const tengoNo = p.hand.some(k => FO_CARTA[k]?.accion === 'nihablar');
+  if (pd?.type === 'respond') {
+    const grave = pd.accion === 'asalto' || pd.accion === 'saltar' || pd.accion === 'trato' || (pd.amount || 0) >= 3;
+    if (pd.nos % 2 === 0) return tengoNo && grave ? { type: 'nohablar' } : { type: 'accept' };
+    const muyBueno = pd.accion === 'asalto' || (pd.amount || 0) >= 5;
+    return tengoNo && muyBueno ? { type: 'nohablar' } : { type: 'accept' };
+  }
+  if (pd?.type === 'pay') return { type: 'pay', cards: FO.autoPago(s, i, pd.amount) };
+  if (pd?.type === 'discard') {
+    const orden = p.hand.slice().sort((a, b) => foPeso(a) - foPeso(b));
+    return { type: 'discard', k: orden[0] };
+  }
+  if (s.plays >= 3) return { type: 'end' };
+  const mano = p.hand.map(k => ({ k, c: FO_CARTA[k] }));
+  const de = (pred) => mano.find(x => pred(x.c));
+  // 1. robar
+  const filon = de(c => c.accion === 'filon');
+  if (filon) return { type: 'play', k: filon.k };
+  // 2. lugares (los que completan primero)
+  const lugares = mano.filter(x => x.c.tipo === 'lugar' || (x.c.tipo === 'comodin' && !x.c.todas));
+  if (lugares.length) {
+    lugares.sort((a, b) => foProgreso(p, foMejorColor(p, b.c.cols)) - foProgreso(p, foMejorColor(p, a.c.cols)));
+    const x = lugares[0]; return { type: 'place', k: x.k, col: foMejorColor(p, x.c.cols) };
+  }
+  const maestro = de(c => c.todas && c.tipo === 'comodin');
+  if (maestro && Object.keys(p.mesa).length) return { type: 'place', k: maestro.k, col: foMejorColor(p, FO_ORDEN.filter(c => (p.mesa[c] || []).length)) };
+  // 3. asalto
+  const asalto = de(c => c.accion === 'asalto');
+  if (asalto && FO.puedeJugar(s, i, asalto.k) === true) return { type: 'play', k: asalto.k, col: FO.coleccionesCompletas(r)[0] };
+  // 4. saltar la parcela: el lugar que más me acerque
+  const saltar = de(c => c.accion === 'saltar');
+  if (saltar && FO.puedeJugar(s, i, saltar.k) === true) {
+    const sueltos = FO_ORDEN.flatMap(c => (r.mesa[c] || []).filter(k => FO.suelto(r, k)).map(k => ({ k, col: c })));
+    sueltos.sort((a, b) => foProgreso(p, b.col) - foProgreso(p, a.col) || FO_CARTA[b.k].valor - FO_CARTA[a.k].valor);
+    return { type: 'play', k: saltar.k, target: sueltos[0].k };
+  }
+  // 5. mejoras
+  for (const acc of ['maquina', 'pozo']) {
+    const m = de(c => c.accion === acc);
+    if (m && FO.puedeJugar(s, i, m.k) === true) {
+      const col = FO.coleccionesCompletas(p).find(c => FO_COL[c].mejorable && (acc === 'pozo' ? !p.mejoras[c]?.pozo : p.mejoras[c]?.pozo && !p.mejoras[c]?.maquina));
+      if (col) return { type: 'play', k: m.k, col };
+    }
+  }
+  // 6. cobrar
+  const rivalPuede = FO.totalPagable(r) > 0;
+  if (rivalPuede) {
+    let mejor = null;
+    for (const x of mano.filter(x => x.c.tipo === 'cobro')) {
+      for (const col of FO.coloresCobro(s, i, x.k)) {
+        const v = FO.renta(p, col);
+        if (!mejor || v > mejor.v) mejor = { k: x.k, col, v };
+      }
+    }
+    if (mejor && mejor.v >= 2) {
+      const dobles = p.hand.filter(k => FO_CARTA[k].accion === 'fiebre').slice(0, Math.max(0, 2 - s.plays));
+      return { type: 'play', k: mejor.k, col: mejor.col, dobles: mejor.v >= 3 ? dobles.slice(0, 1) : [] };
+    }
+    const deuda = de(c => c.accion === 'deuda') || de(c => c.accion === 'fiesta');
+    if (deuda) return { type: 'play', k: deuda.k };
+  }
+  // 7. trato si completa una colección
+  const trato = de(c => c.accion === 'trato');
+  if (trato && FO.puedeJugar(s, i, trato.k) === true) {
+    const suyo = FO_ORDEN.flatMap(c => (r.mesa[c] || []).filter(k => FO.suelto(r, k)).map(k => ({ k, col: c })))
+      .find(x => (p.mesa[x.col] || []).length === FO_COL[x.col].size - 1);
+    const mio = FO_ORDEN.flatMap(c => (p.mesa[c] || []).filter(k => FO.suelto(p, k)).map(k => ({ k, col: c })))
+      .filter(x => !suyo || x.col !== suyo.col).sort((a, b) => foProgreso(p, a.col) - foProgreso(p, b.col))[0];
+    if (suyo && mio) return { type: 'play', k: trato.k, target: suyo.k, mio: mio.k };
+  }
+  // 8. al banco: dinero, y acciones que sobran (nunca el ¡Ni hablar! si el banco ya tiene algo)
+  const dinero = mano.filter(x => x.c.tipo === 'dinero').sort((a, b) => b.c.valor - a.c.valor)[0];
+  if (dinero) return { type: 'bank', k: dinero.k };
+  const sobra = mano.filter(x => (x.c.tipo === 'accion' || x.c.tipo === 'cobro') && !(x.c.accion === 'nihablar' && FO.totalBanco(p) >= 3))
+    .filter(x => FO.totalBanco(p) < 6 || p.hand.length > 6)
+    .sort((a, b) => a.c.valor - b.c.valor)[0];
+  if (sobra) return { type: 'bank', k: sobra.k };
+  return { type: 'end' };
+}
+function foPeso(k) {
+  const c = FO_CARTA[k];
+  if (c.tipo === 'lugar' || c.tipo === 'comodin') return 10 + c.valor;
+  if (c.accion === 'nihablar' || c.accion === 'asalto') return 20;
+  return c.valor;
+}
+
 export function pickBotAction(gameId, state) {
   if (gameId === 'citaSorpresa') return pickCitaSorpresaAction(state);
   if (gameId === 'ito') return pickItoBotAction(state);
@@ -863,5 +966,6 @@ export function pickBotAction(gameId, state) {
   if (gameId === 'oroAndes') return pickOroAndesAction(state);
   if (gameId === 'fugaCarcel') return pickFugaCarcelAction(state);
   if (gameId === 'aldeaVikinga') return pickAldeaVikingaAction(state);
+  if (gameId === 'fiebreOro') return pickFiebreOroAction(state);
   return null;
 }

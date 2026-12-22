@@ -16,6 +16,7 @@ import * as oro from '../js/games/oroAndes.js';
 import * as fuga from '../js/games/fugaCarcel.js';
 import * as impostor from '../js/games/impostor.js';
 import * as aldea from '../js/games/aldeaVikinga/reglas.js';
+import * as fiebre from '../js/games/fiebreOro/reglas.js';
 
 test('Pulpos: las piezas se tapan al empezar y al cambiar de turno', () => {
   let s = pulpos.applyAction(pulpos.createInitialState(), { type: 'startBattle' }, 0).state;
@@ -769,4 +770,56 @@ test('Aldea: la máquina siempre propone una jugada válida', () => {
     }
     assert.equal(s.phase, 'finished');
   }
+});
+
+test('Fiebre del Oro: la máquina juega partidas enteras sin jugadas rechazadas y sin perder cartas', () => {
+  for (let g = 0; g < 20; g++) {
+    let s = fiebre.createInitialState();
+    let guard = 0;
+    while (s.status !== 'finished' && guard++ < 4000) {
+      const i = fiebre.getActor(s);
+      const a = pickBotAction('fiebreOro', redactStateForPlayer('fiebreOro', s, i));
+      const next = fiebre.applyAction(s, a, i).state;
+      assert.notEqual(next, s, `jugada rechazada: ${JSON.stringify(a)}`);
+      s = next;
+      const todas = [...s.deck, ...s.discard, ...s.players.flatMap(p => [...p.hand, ...p.bank, ...Object.values(p.mesa).flat(), ...Object.values(p.mejoras).flatMap(m => Object.values(m))])];
+      assert.equal(new Set(todas).size, 106);
+    }
+    assert.equal(s.status, 'finished');
+    assert.ok(fiebre.coleccionesCompletas(s.players[s.winner]).length >= 3);
+  }
+});
+
+test('Fiebre del Oro: la mano del rival y el mazo no se envían', () => {
+  const s = fiebre.createInitialState();
+  const v = redactStateForPlayer('fiebreOro', s, 1);
+  assert.ok(v.players[0].hand.every(k => k === null));
+  assert.ok(v.deck.every(k => k === null));
+  assert.deepEqual(v.players[1].hand, s.players[1].hand);
+});
+
+test('Fiebre del Oro: ¡Ni hablar! anula y se puede contraatacar', () => {
+  const s = fiebre.createInitialState();
+  s.turn = 0; s.plays = 0; s.pending = null;
+  // Fabrica manos controladas
+  const buscar = (acc, skip = []) => {
+    for (let i = 0; i < 106; i++) { const k = 'k' + i; if (!skip.includes(k) && fiebre.carta(k).accion === acc) return k; }
+  };
+  const d = buscar('deuda'); const n1 = buscar('nihablar'); const n2 = buscar('nihablar', [n1]);
+  for (const p of s.players) { p.hand = []; p.bank = []; p.mesa = {}; }
+  s.deck = s.deck.filter(k => ![d, n1, n2].includes(k));
+  s.players[0].hand = [d, n2];
+  s.players[1].hand = [n1];
+  s.players[1].bank = s.deck.filter(k => fiebre.carta(k).tipo === 'dinero').slice(0, 3);
+  s.deck = s.deck.filter(k => !s.players[1].bank.includes(k));
+  let r = fiebre.applyAction(s, { type: 'play', k: d }, 0);
+  assert.equal(r.state.pending.type, 'respond');
+  assert.equal(fiebre.getActor(r.state), 1);
+  r = fiebre.applyAction(r.state, { type: 'nohablar' }, 1);
+  assert.equal(fiebre.getActor(r.state), 0);
+  r = fiebre.applyAction(r.state, { type: 'nohablar' }, 0);
+  assert.equal(fiebre.getActor(r.state), 1);
+  r = fiebre.applyAction(r.state, { type: 'accept' }, 1);
+  assert.equal(r.state.pending.type, 'pay');
+  assert.equal(r.state.pending.amount, 5);
 });

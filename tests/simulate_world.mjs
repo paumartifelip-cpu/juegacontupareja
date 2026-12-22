@@ -23,6 +23,7 @@ import * as gr from '../js/games/guerraRebajas.js';
 import * as oa from '../js/games/oroAndes.js';
 import * as fc from '../js/games/fugaCarcel.js';
 import * as av from '../js/games/aldeaVikinga/reglas.js';
+import * as fo from '../js/games/fiebreOro.js';
 
 // La pantalla de Aldea Vikinga va en otro archivo; si existe, también se prueba a pintarla.
 let avPantalla = null;
@@ -682,6 +683,27 @@ function runGlobalTournament() {
       avgTurns: finished ? +(turns / finished).toFixed(1) : 0, maxTurns,
       ...(avMod ? { renderErrors } : {}),
     };
+  }
+
+  // 10. Fiebre del Oro (la máquina juega por los dos, con la mano del rival tapada)
+  {
+    let finished = 0, p0Wins = 0, p1Wins = 0, stuck = 0;
+    for (let g = 0; g < GAMES_PER_TYPE; g++) {
+      const names = pairNames(g);
+      let s = fo.createInitialState();
+      fuzzAll(fo, s);
+      let guard = 0;
+      while (s.status !== 'finished' && guard++ < 4000) {
+        if (guard % 15 === 1 || s.pending) smokeRenderBothClients('fiebreOro', fo, s, names);
+        const i = fo.getActor(s);
+        const next = fo.applyAction(s, pickBotAction('fiebreOro', redactStateForPlayer('fiebreOro', s, i)), i).state;
+        if (next === s) break;
+        s = next;
+      }
+      smokeRenderBothClients('fiebreOro', fo, s, names);
+      if (s.status === 'finished') { finished++; if (s.winner === 0) p0Wins++; else p1Wins++; } else stuck++;
+    }
+    report.fiebreOro = { games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, stuck };
   }
 
   return report;
