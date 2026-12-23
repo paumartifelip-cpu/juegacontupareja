@@ -65,7 +65,7 @@ let botTimer = null;
 let restartArmedAt = 0;
 
 // Juegos con mano secreta: en modo local se tapa la pantalla al cambiar de turno.
-const HANDOVER_GAMES = new Set(['oroAndes', 'guerraRebajas', 'fiebreOro']);
+const HANDOVER_GAMES = new Set(['oroAndes', 'guerraRebajas', 'fiebreOro', 'ballena']);
 
 // La sesión online sigue viva aunque la conexión se corte un momento.
 const inSession = () => net.mode !== 'local' && state.playMode === 'online';
@@ -285,7 +285,7 @@ function scheduleBotIfNeeded() {
   const action = pickBotAction(state.currentGameId, state.gameState);
   if (!action) return;
   if (state.currentGameId === 'citaSorpresa' && action.type === 'rollDice') return;
-  const botDelay = state.currentGameId === 'ito' ? 350 : state.currentGameId === 'pulpos' ? 1650 : state.currentGameId === 'fiebreOro' ? 1100 : state.currentGameId === 'ballena' ? 1900 : 580;
+  const botDelay = state.currentGameId === 'ito' ? 350 : state.currentGameId === 'pulpos' ? 1650 : state.currentGameId === 'fiebreOro' ? 1100 : state.currentGameId === 'ballena' ? 1400 : 580;
   botTimer = setTimeout(() => {
     if (!state.currentGameId || !state.gameState || state.playMode !== 'bot' || inSession()) return;
     handleAction(action, 1);

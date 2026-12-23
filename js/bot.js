@@ -958,18 +958,9 @@ function foPeso(k) {
 }
 
 // ---- Dentro de la Ballena ----
-// Solo mira las fichas que están a la vista: coge la que más vale y evita dejarle una buena al rival.
+// Solo mira su mano, las fichas a la vista y la última tirada
 export function pickBallenaAction(s) {
-  if (s.status !== 'playing') return null;
-  const vistas = BA.parejas(BA.ocultar(s.fichas));
-  let mejor = null, nota = -Infinity;
-  for (const [a, b] of vistas) {
-    const o = BA.OBJETOS[a.k];
-    const resto = Math.max(0, ...vistas.filter(([x, y]) => ![x, y].some(f => f === a || f === b)).map(([x]) => BA.OBJETOS[x.k].pts));
-    const n = o.pts + (o.otra ? resto : -0.5 * resto) + Math.random() * 1.2;
-    if (n > nota) { nota = n; mejor = { type: 'pair', a: a.id, b: b.id }; }
-  }
-  return mejor;
+  return s.status === 'playing' ? BA.aconsejar(s, 0.5) : null;
 }
 
 export function pickBotAction(gameId, state) {

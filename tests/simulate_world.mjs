@@ -715,8 +715,8 @@ function runGlobalTournament() {
       let s = ba.createInitialState();
       fuzzAll(ba, s);
       let guard = 0;
-      while (s.status !== 'finished' && guard++ < 40) {
-        if (guard % 5 === 1) smokeRenderBothClients('ballena', ba, s, names);
+      while (s.status !== 'finished' && guard++ < 400) {
+        if (guard % 11 === 1) smokeRenderBothClients('ballena', ba, s, names);
         const next = ba.applyAction(s, pickBotAction('ballena', s), s.turn).state;
         if (next === s) break;
         s = next;

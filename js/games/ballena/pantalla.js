@@ -1,23 +1,22 @@
 // Dentro de la Ballena — pantalla. Solo pinta el estado y envía acciones; las reglas están en reglas.js.
-// Minimalista: dos marcadores, el montón de fichas y una línea de ayuda de alto fijo. Sin desplazarse: fit() calcula el tamaño de ficha.
+// De arriba abajo: marcadores, montón, ayuda (con la ficha que se puede robar) y tu mano. Sin desplazarse: fit() calcula los tamaños.
 import { escapeHtml } from '../../utils.js';
-import { OBJETOS, COLUMNAS, FILAS, situacion, parejas } from './reglas.js';
+import { OBJETOS, ORDEN, FAMILIAS, COLUMNAS, FILAS, PTS, situacion, analizar, aconsejar } from './reglas.js';
 import { dibujo } from './dibujos.js';
 import { SECRETOS, dibujoSecreto, descubiertos, guardarSecreto } from './secretos.js';
 
 // ---- Estado solo de la pantalla (no viaja por la red) ----
-let sel = null;        // id de la ficha elegida
-let pista = null;      // [id, id]
-let nota = '';         // aviso corto al tocar una ficha que no se puede coger
+let pista = null;      // id de la ficha aconsejada, o 'robar'
+let nota = '';         // aviso corto al tocar algo que no toca
 let vista = { seq: -1 };
+let rondaVista = 0;    // última mano completada que ya se ha cerrado
 let lastArgs = null;
 let onResize = false;
-const VISTA = 'jctp-ballena-explicado';
+const VISTA = 'jctp-ballena-explicado-2';
 let explicar = null;   // la explicación sale una vez en cada móvil
 
 const esc = (t) => escapeHtml(String(t ?? ''));
-const signo = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
-const puntos = (n) => `${signo(n)} ${Math.abs(n) === 1 ? 'punto' : 'puntos'}`;
+const nom = (k) => OBJETOS[k].nombre.toLowerCase();
 const rerender = () => { if (lastArgs) renderGame(...lastArgs); };
 
 // ---- Pintado sin parpadeo (igual que en Fiebre del Oro) ----
@@ -75,8 +74,8 @@ function fit(container) {
   const zona = ba.querySelector('.ba-zona');
   if (!zona) return;
   const W = zona.clientWidth - 4, H = zona.clientHeight - 20;
-  // d = grosor de la ficha; el montón ocupa 7 fichas + 3 grosores de ancho y 6 fichas + 3 grosores de alto
-  const tw = Math.min(W / (COLUMNAS + 0.33), H / (1.2 * FILAS + 0.33), 104);
+  // El montón ocupa 7x5 fichas más 3 grosores (el grosor es 0,09 del ancho)
+  const tw = Math.min(W / (COLUMNAS + 0.33), H / (1.12 * FILAS + 0.33), 104);
   const th = Math.min(tw * 1.38, (H - tw * 0.33) / FILAS);
   ba.style.setProperty('--tw', `${tw.toFixed(2)}px`);
   ba.style.setProperty('--th', `${th.toFixed(2)}px`);
@@ -84,60 +83,116 @@ function fit(container) {
 }
 
 // ---- Piezas ----
-// Blanca y girada si está libre; si no, boca abajo
+// Cada familia tiene su señal en la esquina: se distinguen por la forma, no por el color
+const SENAL = {
+  barco: '<path d="M12 2l10 19H2z"/>',
+  mar: '<circle cx="12" cy="12" r="10"/>',
+  casa: '<path d="M3 3h18v18H3z"/>',
+  maleta: '<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/>',
+};
+const senal = (fam) => `<svg class="ba-senal" viewBox="0 0 24 24" aria-hidden="true" fill="#22304f">${SENAL[fam]}</svg>`;
+const cara = (k) => `<span class="ba-cara" data-k="cara">${dibujo(k)}${senal(OBJETOS[k].fam)}</span>`;
+const etiqueta = (k) => `${OBJETOS[k].nombre}, familia ${FAMILIAS[OBJETOS[k].fam].nombre}`;
+const TIPO = { trio: 'Trío', familia: 'Familia', pareja: 'Pareja' };
+
 function ficha(f, s) {
   const sit = situacion(s.fichas, f);
-  const o = sit === 'libre' ? OBJETOS[f.k] : null;
-  const cls = ['ba-f', `is-${sit}`, sel === f.id ? 'is-sel' : '', pista?.includes(f.id) ? 'is-pista' : ''].filter(Boolean).join(' ');
+  const ve = sit === 'libre' && f.k;
   const z = f.z * 100 + Math.round(f.y * 2) * 8 + Math.round(f.x);
-  const label = o ? `${o.nombre}, ${puntos(o.pts)}${o.otra ? ' y otro turno' : ''}` : 'Boca abajo';
-  return `<button type="button" data-k="${f.id}" data-act="f:${f.id}" class="${cls}" style="--x:${f.x};--y:${f.y};--z:${f.z};z-index:${z}" aria-label="${esc(label)}"${o ? '' : ' aria-disabled="true"'}>`
-    + (o ? `<span class="ba-cara" data-k="cara">${dibujo(f.k)}<b class="ba-n">${String(o.pts).replace('-', '−')}</b>${o.otra ? OTRA : ''}</span>` : '<span class="ba-dorso" data-k="dorso"></span>') + '</button>';
+  return `<button type="button" data-k="${f.id}" data-act="f:${f.id}" class="ba-f is-${sit}${pista === f.id ? ' is-pista' : ''}" style="--x:${f.x};--y:${f.y};--z:${f.z};z-index:${z}" aria-label="${ve ? esc(etiqueta(f.k)) : 'Boca abajo'}"${ve ? '' : ' aria-disabled="true"'}>`
+    + (ve ? cara(f.k) : '<span class="ba-dorso" data-k="dorso"></span>') + '</button>';
 }
-const OTRA = '<svg class="ba-otra" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a8 8 0 1 0 2 6" fill="none" stroke="#22304f" stroke-width="3.500" stroke-linecap="round"/><path d="M21.500 2v9h-9z" fill="#22304f"/></svg>';
 
-function marcador(s, i, names) {
+// La mano se ordena sola: primero los grupos hechos (con una raya debajo) y luego lo suelto por familias
+function ordenarMano(mano) {
+  const { meta } = analizar(mano);
+  let quedan = [...mano].sort((a, b) => ORDEN.indexOf(a.k) - ORDEN.indexOf(b.k) || (a.id < b.id ? -1 : 1));
+  const out = [];
+  for (const g of [{ tipo: meta.a.tipo, ks: meta.a.ks }, { tipo: meta.b.tipo, ks: meta.b.ks }, { tipo: 'pareja', ks: [meta.p, meta.p] }]) {
+    const van = [];
+    for (const k of g.ks) { const f = quedan.find(x => x.k === k && !van.includes(x)); if (f) van.push(f); }
+    if (van.length < g.ks.length) continue;
+    quedan = quedan.filter(x => !van.includes(x));
+    van.forEach((f, i) => out.push({ f, g: g.tipo, pos: i === 0 ? 'ini' : i === van.length - 1 ? 'fin' : 'med' }));
+  }
+  return [...out, ...quedan.map(f => ({ f }))];
+}
+
+function mano(s, quien, tirar) {
+  const m = (s.manos[quien] || []).filter(f => f && f.k);
+  if (!m.length) return '';
+  return ordenarMano(m).map(({ f, g, pos }) => {
+    const nueva = s.fase === 'tirar' && s.turn === quien && s.ultima?.id === f.id;
+    return `<button type="button" data-k="${f.id}" data-act="m:${f.id}" class="ba-m${g ? ` is-grupo is-${pos}` : ''}${nueva ? ' is-nueva' : ''}${pista === f.id ? ' is-pista' : ''}" aria-label="${tirar ? 'Tirar ' : ''}${esc(etiqueta(f.k))}${g ? `, ${TIPO[g].toLowerCase()}` : ''}${nueva ? ', recién cogida' : ''}">${cara(f.k)}</button>`;
+  }).join('');
+}
+
+function marcador(s, i, names, soyYo) {
   const toca = s.status === 'playing' && s.turn === i;
-  return `<section class="ba-j ba-j${i}${toca ? ' is-turno' : ''}" data-k="j${i}" data-j="${i}" aria-label="${esc(names[i])}: ${s.puntos[i]} puntos${toca ? ', le toca' : ''}">
-    <span class="ba-nombre">${esc(names[i])}</span><strong class="ba-pts">${s.puntos[i]}</strong>
+  const una = s.status === 'playing' && s.falta[i] === 1;
+  return `<section class="ba-j${toca ? ' is-turno' : ''}" data-k="j${i}" data-j="${i}" aria-label="${esc(names[i])}: ${s.puntos[i]} puntos${toca ? ', le toca' : ''}">
+    <span class="ba-nombre">${esc(names[i])}${una ? `<small>${soyYo ? '¡Te falta 1!' : '¡Le falta 1!'}</small>` : ''}</span><strong class="ba-pts">${s.puntos[i]}</strong>
   </section>`;
 }
 
-function textoAyuda(s, names, mia, miIndice, solo) {
+function textoAyuda(s, names, mia, yo) {
   if (s.status === 'finished') return `Dentro había ${SECRETOS[s.secreto]?.nombre || 'un secreto'}`;
   if (nota) return esc(nota);
-  if (sel) return 'Ahora toca otra igual';
-  const u = s.ultima;
-  if (!u) return mia ? 'Toca dos fichas iguales' : `Empieza ${esc(names[s.turn])}`;
-  if (u.revuelto) return '¡Estornudo! Otro turno';
-  const quien = u.j === miIndice && !solo ? 'Tú' : names[u.j];
-  return `${esc(quien)}: ${esc(OBJETOS[u.k].nombre.toLowerCase())} ${signo(u.pts)}${u.otra ? ' y repite' : ''}`;
+  const otro = esc(names[s.turn]);
+  if (!mia) return s.fase === 'tirar' ? `${otro} ${s.ultima?.tipo === 'robar' ? 'te roba' : 'coge'} ${nom(s.ultima.k)}` : `Le toca a ${otro}`;
+  if (s.fase === 'tirar') return 'Ahora tira una de tus fichas';
+  const { sirven } = analizar(s.manos[yo]);
+  if (sirven.length && sirven.length <= 2) return `Te falta ${sirven.map(nom).join(' o ')}`;
+  if (sirven.length) return `Te falta 1: te sirven ${sirven.length} objetos`;
+  return s.tirada && !s.tirada.fija ? 'Coge del montón o roba esta' : 'Coge una ficha del montón';
 }
 
-function final(s, names, miIndice, solo) {
+function tirada(s, mia) {
+  const t = s.tirada;
+  if (!t) return '<div class="ba-tirada" data-k="tirada" aria-hidden="true"></div>';
+  const puede = mia && s.fase === 'coger' && !t.fija;
+  return `<div class="ba-tirada" data-k="tirada"><button type="button" data-k="t-${t.id}" data-act="robar" class="ba-m${puede ? ' is-robable' : ' is-fija'}${pista === 'robar' ? ' is-pista' : ''}" aria-label="${puede ? 'Robar ' : 'Tirada: '}${esc(etiqueta(t.k))}">${cara(t.k)}</button></div>`;
+}
+
+const mini = (k) => `<i class="ba-mini">${dibujo(k)}${senal(OBJETOS[k].fam)}</i>`;
+const grupo = (g) => `<div class="ba-g"><span>${g.ks.map(mini).join('')}</span><small>${TIPO[g.tipo]}</small></div>`;
+
+function ronda(s, names, yo, solo) {
+  const r = s.ronda;
+  const suma = [`Completarla +${PTS.mano}`, r.trios ? `${r.trios === 1 ? 'Un trío' : 'Dos tríos'} +${r.trios * PTS.trio}` : '', r.robo ? `Con ficha robada +${PTS.robo}` : ''].filter(Boolean);
+  return `<div class="ba-fin is-ya" data-k="ronda${r.n}" role="dialog" aria-label="Mano completa"><div class="ba-fin-caja ba-ronda">
+    <h2>${!solo && r.j === yo ? '¡Mano completa!' : `Mano de ${esc(names[r.j])}`}</h2>
+    <div class="ba-gs">${r.grupos.map(grupo).join('')}</div>
+    <p>${suma.join('<br>')}</p><strong class="ba-mas">+${r.pts}</strong>
+    <button type="button" class="ba-btn" data-act="seguir">Seguir</button></div></div>`;
+}
+
+function final(s, names, yo, solo) {
   const g = s.winner;
-  const titulo = g === 'draw' ? 'Empate' : solo ? `Gana ${names[g]}` : g === miIndice ? '¡Has ganado!' : `Gana ${names[g]}`;
+  const titulo = g === 'draw' ? 'Empate' : !solo && g === yo ? '¡Has ganado!' : `Gana ${names[g]}`;
   const ya = descubiertos();
   const col = SECRETOS.map((q, i) => (ya.includes(q.id) ? `<span class="ba-q is-ya" role="img" aria-label="${esc(q.nombre)}">${dibujoSecreto(i)}</span>` : '<span class="ba-q" role="img" aria-label="Sin descubrir">?</span>')).join('');
   const fila = (i) => `<div class="ba-fila"><span>${esc(names[i])}${g === i ? ' <small>gana</small>' : ''}</span><strong>${s.puntos[i]}</strong></div>`;
   return `<div class="ba-fin" data-k="fin" role="dialog" aria-label="Fin de la partida"><div class="ba-fin-caja">
     <div class="ba-fin-dib">${dibujoSecreto(s.secreto)}</div>
     <div><p>Dentro había ${esc(SECRETOS[s.secreto]?.nombre || 'un secreto')}</p><h2>${esc(titulo)}</h2>${fila(0)}${fila(1)}
+    ${g !== 'draw' && s.puntos[0] === s.puntos[1] ? '<p class="ba-col-t">Empate a puntos: le faltaban menos fichas</p>' : ''}
     <p class="ba-col-t">Habéis descubierto ${ya.length} de ${SECRETOS.length}</p><div class="ba-col">${col}</div>
     <button type="button" class="ba-btn" data-act="again">Jugar otra vez</button></div></div></div>`;
 }
 
 function explicacion() {
-  const mini = (k) => `<i class="ba-mini">${k ? dibujo(k) : ''}</i>`;
-  return `<div class="ba-fin is-ya" data-k="exp" role="dialog" aria-label="Cómo se juega"><div class="ba-fin-caja ba-exp">
-    <h2>¿Qué hay dentro de la ballena?</h2>
-    <div class="ba-paso"><span>${mini('ancla')}${mini('ancla')}</span><p>Toca dos fichas iguales y te llevas sus puntos.</p></div>
-    <div class="ba-paso"><span>${mini('')}${mini('cofre')}</span><p>Al quitarlas, otras se giran y descubres qué son.</p></div>
-    <div class="ba-paso"><span><i class="ba-mini is-secreto">?</i></span><p>Debajo de todo hay algo enorme. ¡A ver qué es!</p></div>
-    <button type="button" class="ba-btn" data-act="empezar">Empezar</button></div></div>`;
+  const fams = Object.entries(FAMILIAS).map(([id, f]) => `<div class="ba-fam"><b>${senal(id)}${f.nombre}</b><span>${f.objetos.map(k => `<i class="ba-mini">${dibujo(k)}</i>`).join('')}</span></div>`).join('');
+  return `<div class="ba-fin is-ya" data-k="exp" role="dialog" aria-label="Cómo se juega"><div class="ba-fin-caja ba-exp"><div>
+    <h2>Completa tu mano</h2>
+    <p>Junta <b>2 grupos de 3</b> y <b>1 pareja</b>.</p>
+    <div class="ba-gs">${grupo({ tipo: 'trio', ks: ['bota', 'bota', 'bota'] })}${grupo({ tipo: 'familia', ks: ['ancla', 'timon', 'barril'] })}${grupo({ tipo: 'pareja', ks: ['piano', 'piano'] })}</div>
+    <p>En tu turno coges una ficha y tiras otra. ¡La que tira el otro la puedes robar!</p></div>
+    <div><p class="ba-fam-t">Las 4 familias</p>${fams}
+    <button type="button" class="ba-btn" data-act="empezar">Vale</button></div></div></div>`;
 }
 
-// ---- La pareja se queda un momento marcada y se desvanece, sin moverse ni crecer ----
+// ---- La ficha cogida se queda un momento marcada y se desvanece, sin moverse ni crecer ----
 function despedir(origen) {
   if (!origen.length || typeof document === 'undefined' || !Element.prototype.animate) return;
   for (const { el, r } of origen) {
@@ -157,7 +212,10 @@ function onClick(e) {
   if (!b || !lastArgs || !b.closest('.ba')) return;
   const [, s, ctx] = lastArgs;
   const act = b.dataset.act;
+  const avisar = (t) => { nota = t; rerender(); };
   if (act === 'again') { ctx.restart(); return; }
+  if (act === 'seguir') { rondaVista = s.ronda?.n || 0; rerender(); return; }
+  if (act === 'ayuda') { explicar = true; rerender(); return; }
   if (act === 'empezar') {
     explicar = false;
     try { localStorage.setItem(VISTA, '1'); } catch { /* sin memoria */ }
@@ -165,50 +223,47 @@ function onClick(e) {
     return;
   }
   if (s.status !== 'playing') return;
-  const mia = !ctx.isOnline || s.turn === ctx.myIndex;
-  if (!mia) { ctx.toast(`Espera, le toca a ${ctx.names[s.turn]}`); return; }
+  if (ctx.isOnline && s.turn !== ctx.myIndex) { avisar(`Espera, le toca a ${ctx.names[s.turn]}`); return; }
   if (act === 'pista') {
-    const mejor = parejas(s.fichas).sort((x, y) => OBJETOS[y[0].k].pts - OBJETOS[x[0].k].pts)[0];
-    sel = null; nota = '';
-    pista = mejor ? mejor.map(f => f.id) : null;
+    const a = aconsejar(s);
+    nota = '';
+    pista = a.type === 'robar' ? 'robar' : a.id;
     rerender();
     return;
   }
-  const f = s.fichas.find(x => x.id === act.slice(2));
+  const id = act.slice(2);
+  if (act.startsWith('m:')) {
+    if (s.fase !== 'tirar') { avisar('Primero coge una ficha'); return; }
+    ctx.dispatch({ type: 'tirar', id });
+    return;
+  }
+  if (s.fase !== 'coger') { avisar('Ahora tira una de tus fichas'); return; }
+  if (act === 'robar') {
+    if (s.tirada?.fija) { avisar('No se roba dos veces seguidas'); return; }
+    ctx.dispatch({ type: 'robar' });
+    return;
+  }
+  const f = s.fichas.find(x => x.id === id);
   if (!f) return;
   const sit = situacion(s.fichas, f);
-  if (sit !== 'libre') {
-    nota = sit === 'tapada' ? 'Aún no: tiene otra encima' : 'Aún no: está entre dos fichas';
-    rerender();
-    return;
-  }
-  nota = '';
-  const otra = sel && sel !== f.id && s.fichas.find(x => x.id === sel);
-  if (otra && otra.k === f.k) {
-    sel = null; pista = null;
-    ctx.dispatch({ type: 'pair', a: otra.id, b: f.id });
-    return;
-  }
-  sel = sel === f.id ? null : f.id;
-  rerender();
+  if (sit !== 'libre') { avisar(sit === 'tapada' ? 'Aún no: tiene otra encima' : 'Aún no: está entre dos fichas'); return; }
+  ctx.dispatch({ type: 'coger', id });
 }
 
 export function renderGame(container, s, ctx) {
   const names = ctx.names || ['Jugador 1', 'Jugador 2'];
   const solo = !ctx.isOnline;
-  const yo = ctx.myIndex ?? 0;
-  const mia = s.status === 'playing' && (solo || s.turn === yo);
-  const nueva = vista.seq !== s.seq;
-  if (nueva || !mia) { nota = ''; pista = null; }
-  if (sel && (!mia || !s.fichas.some(f => f.id === sel && f.k && situacion(s.fichas, f) === 'libre'))) sel = null;
+  // En un solo móvil se enseña la mano de quien juega
+  const yo = solo ? s.turn : ctx.myIndex ?? 0;
+  const mia = s.status === 'playing' && s.turn === yo;
+  if (vista.seq !== s.seq) { nota = ''; pista = null; }
+  if (!s.ronda) rondaVista = 0;
 
-  // Se guardan las dos fichas que se van antes de repintar, para que vuelen al marcador
+  // Se guarda la ficha que se va del montón antes de repintar
   const origen = [];
-  if (s.ultima && s.seq === vista.seq + 1 && container.querySelector) {
-    for (const id of s.ultima.ids) {
-      const el = container.querySelector(`[data-k="${id}"]`);
-      if (el?.getBoundingClientRect) origen.push({ el: el.cloneNode(true), r: el.getBoundingClientRect() });
-    }
+  if (s.ultima?.tipo === 'coger' && s.seq === vista.seq + 1 && container.querySelector) {
+    const el = container.querySelector(`.ba-monton [data-k="${s.ultima.id}"]`);
+    if (el?.getBoundingClientRect) origen.push({ el: el.cloneNode(true), r: el.getBoundingClientRect() });
   }
   vista = { seq: s.seq };
   lastArgs = [container, s, ctx];
@@ -218,15 +273,19 @@ export function renderGame(container, s, ctx) {
     explicar = false;
     if (typeof document !== 'undefined') try { explicar = !localStorage.getItem(VISTA); } catch { /* sin memoria */ }
   }
-  if (s.status === 'finished') guardarSecreto(s.secreto);
-  paint(container, `<div class="ba${mia ? ' is-mia' : ''}" data-k="ba">
-    ${marcador(s, primero, names)}
-    ${marcador(s, 1 - primero, names)}
-    <div class="ba-zona" data-k="zona"><div class="ba-monton${s.ultima?.revuelto ? ' is-estornudo' : ''}">
+  const fin = s.status === 'finished';
+  if (fin) guardarSecreto(s.secreto);
+  const tapa = fin ? final(s, names, yo, solo) : explicar ? explicacion() : s.ronda && s.ronda.n > rondaVista ? ronda(s, names, yo, solo) : '';
+  paint(container, `<div class="ba${mia ? ` is-mia is-${s.fase}` : ''}" data-k="ba">
+    ${marcador(s, primero, names, !solo)}
+    ${marcador(s, 1 - primero, names, false)}
+    <div class="ba-zona" data-k="zona"><div class="ba-monton">
       <div class="ba-barriga" data-k="barriga-${s.secreto}"><svg class="ba-cola" viewBox="0 0 120 70" aria-hidden="true"><path fill="#22304f" d="M52 70C56 48 54 40 36 34 16 28 6 14 4 0c22 0 42 6 54 24C70 6 92 0 116 2c-2 18-16 30-32 34-10 4-6 18 6 34z"/></svg>${dibujoSecreto(s.secreto, 'ba-secreto')}</div>
       ${s.fichas.map(f => ficha(f, s)).join('')}</div></div>
-    <div class="ba-pie" data-k="pie"><p aria-live="polite">${textoAyuda(s, names, mia, yo, solo)}</p>${s.status === 'finished' ? '' : `<button type="button" class="ba-btn" data-act="pista"${mia ? '' : ' disabled'}>Pista</button>`}</div>
-    ${s.status === 'finished' ? final(s, names, yo, solo) : explicar ? explicacion() : ''}
+    <div class="ba-pie" data-k="pie">${tirada(s, mia)}<p aria-live="polite">${textoAyuda(s, names, mia, yo)}</p>
+      <button type="button" class="ba-btn is-claro" data-act="ayuda" aria-label="Cómo se juega y las familias">?</button><button type="button" class="ba-btn" data-act="pista"${mia ? '' : ' disabled'}>Pista</button></div>
+    <div class="ba-mano" data-k="mano" role="group" aria-label="Tus fichas">${mano(s, yo, mia && s.fase === 'tirar')}</div>
+    ${tapa}
   </div>`);
 
   if (typeof container.addEventListener === 'function' && !container.__ballena) {

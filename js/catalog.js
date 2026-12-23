@@ -231,23 +231,23 @@ export const GAMES = {
 export const HOW_TO = {
   ballena: {
     image: 'assets/icon-ballena.jpg',
-    goal: 'La ballena se ha tragado algo enorme y está debajo de todas las fichas. Id quitándolas para descubrir qué es. Gana quien consiga más puntos por el camino.',
+    goal: 'Un mahjong corto para dos. Cada uno tiene 7 fichas secretas. Completa tu mano antes que el otro: 2 grupos de 3 y 1 pareja.',
     turn: {
       title: 'En tu turno',
       items: [
-        'Toca dos fichas blancas con el mismo dibujo.',
-        'Te llevas sus puntos y desaparecen.',
-        'Las fichas que quedan libres se giran y enseñan lo que son. Le toca al otro.',
+        'Coge una ficha blanca del montón, o roba la que acaba de tirar el otro.',
+        'Tira una de las tuyas.',
+        'Las fichas del montón que quedan libres se giran y enseñan lo que son.',
       ],
     },
     steps: [
-      { n: '1', title: 'Blancas y boca abajo', body: 'Las blancas se pueden coger. Las rosas están boca abajo porque tienen otra encima o están apretadas entre dos. En cuanto se liberan, se giran.' },
-      { n: '2', title: 'Los puntos', body: 'El número de la esquina es lo que ganas con la pareja. El cofre es lo que más vale: 5.' },
-      { n: '3', title: 'Dos fichas especiales', body: 'El chorro de agua, con una flecha, te da otro turno. La espina de pescado te quita 2 puntos: intenta que se la lleve el otro.' },
-      { n: '4', title: 'El estornudo', body: 'Si no quedan parejas a la vista, la ballena estornuda, las fichas cambian de sitio y repite turno quien acaba de jugar.' },
-      { n: '5', title: 'El secreto', body: 'Debajo del montón hay una cosa enorme, y hay 8 diferentes. Al acabar se guarda en vuestra colección.' },
+      { n: '1', title: 'Los grupos', body: 'Un grupo son 3 fichas iguales (trío) o 3 distintas de la misma familia. La mano se ordena sola y pone una raya debajo de lo que ya tienes hecho.' },
+      { n: '2', title: 'Las 4 familias', body: 'Barco (triángulo): ancla, timón, barril y campana. Mar (círculo): faro, escafandra, chorro y espina. Casa (cuadrado): silla, piano, reloj y llave. Maleta (cruz): bota, paraguas, botella y cofre.' },
+      { n: '3', title: 'Robar', body: 'La última ficha que tira el otro la puedes robar en tu turno. No se puede robar dos veces seguidas.' },
+      { n: '4', title: 'Le falta 1', body: 'Cuando a alguien le falta una sola ficha, sale un aviso. Cuidado con lo que tiras.' },
+      { n: '5', title: 'Completar la mano', body: 'Ganas 3 puntos, 2 más por cada trío y 2 más si la has completado con una ficha robada. Sacas 7 fichas nuevas y el otro sigue con las suyas.' },
     ],
-    win: 'Cuando no queden fichas, veréis entero lo que había dentro. Gana quien tenga más puntos. El segundo en jugar sale con 2 de ventaja, porque empezar ayuda.',
+    win: 'La partida acaba al vaciar el montón, y entonces veis entero lo que se había tragado la ballena. Hay 8 secretos. Gana quien tenga más puntos. El segundo en jugar sale con 1 de ventaja, porque empezar ayuda.',
   },
   fiebreOro: {
     image: 'assets/icon-fiebreOro.jpg',

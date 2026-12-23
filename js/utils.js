@@ -100,7 +100,8 @@ export function redactStateForPlayer(gameId, rawState, viewerIndex) {
     }
     if (Array.isArray(s.deck)) s.deck = s.deck.map(() => null);
   } else if (gameId === 'ballena') {
-    // Las fichas boca abajo no se saben hasta que quedan libres
+    // Las fichas boca abajo no se saben hasta que quedan libres, y la mano del otro no se ve
+    if (s.status !== 'finished' && Array.isArray(s.manos?.[other])) s.manos[other] = s.manos[other].map(() => null);
     if (Array.isArray(s.fichas)) s.fichas = ocultarBallena(s.fichas);
   } else if (gameId === 'oroAndes') {
     if (s.phase !== 'finished' && s.phase !== 'roundEnd') {

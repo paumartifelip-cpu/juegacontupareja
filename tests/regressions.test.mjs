@@ -825,52 +825,61 @@ test('Fiebre del Oro: ¡Ni hablar! anula y se puede contraatacar', () => {
   assert.equal(r.state.pending.amount, 5);
 });
 
-test('Ballena: siempre hay jugada, no se pierden fichas y se vacía el montón', () => {
-  for (let g = 0; g < 60; g++) {
-    let s = ballena.createInitialState();
-    for (let n = 1; n <= 32; n++) {
-      const par = ballena.parejas(s.fichas);
-      assert.ok(par.length > 0);
-      const [a, b] = par[Math.floor(Math.random() * par.length)];
-      s = ballena.applyAction(s, { type: 'pair', a: a.id, b: b.id }, s.turn).state;
-      assert.equal(new Set(s.fichas.map(f => f.id)).size, 64 - 2 * n);
+const manoBallena = (...ks) => ks.map((k, i) => ({ id: 'm' + i + k, k }));
+
+test('Ballena: no se pierden fichas y la partida siempre acaba, también robando todo lo posible', () => {
+  for (let g = 0; g < 30; g++) {
+    let s = ballena.createInitialState(), n = 0;
+    while (s.status === 'playing' && n++ < 300) {
+      const l = ballena.libres(s.fichas);
+      const a = s.fase === 'tirar' ? { type: 'tirar', id: s.manos[s.turn][n % 8].id } : s.tirada && !s.tirada.fija ? { type: 'robar' } : { type: 'coger', id: l[n % l.length].id };
+      const r = ballena.applyAction(s, a, s.turn).state;
+      assert.notEqual(r, s);
+      s = r;
+      const ids = [...s.fichas, ...s.manos.flat()].map(f => f.id);
+      assert.equal(new Set(ids).size, ids.length);
+      if (s.status === 'playing') assert.deepEqual(s.manos.map(m => m.length), [0, 1].map(j => (s.fase === 'tirar' && s.turn === j ? 8 : 7)));
     }
     assert.equal(s.status, 'finished');
   }
 });
 
-test('Ballena: solo se sacan dos fichas iguales, libres y en tu turno', () => {
+test('Ballena: solo valen las jugadas de tu turno y de tu fase', () => {
   const s = ballena.createInitialState();
-  const [a, b] = ballena.parejas(s.fichas)[0];
-  const libres = ballena.libres(s.fichas);
-  const tapada = s.fichas.find(f => !libres.includes(f));
-  const gemela = s.fichas.find(f => f !== tapada && f.k === tapada.k);
-  const distinta = libres.find(f => f.k !== a.k);
-  const nada = (accion, quien = s.turn) => assert.equal(ballena.applyAction(s, accion, quien).state, s);
-  nada({ type: 'pair', a: a.id, b: b.id }, 1 - s.turn);
-  nada({ type: 'pair', a: a.id, b: a.id });
-  nada({ type: 'pair', a: a.id, b: distinta.id });
-  nada({ type: 'pair', a: tapada.id, b: gemela.id });
-  nada({ type: 'pair' });
-  nada(null);
+  const j = s.turn, libre = ballena.libres(s.fichas)[0], tapada = s.fichas.find(f => ballena.situacion(s.fichas, f) !== 'libre');
+  const nada = (e, a, quien = j) => assert.equal(ballena.applyAction(e, a, quien).state, e);
+  nada(s, { type: 'coger', id: libre.id }, 1 - j);
+  nada(s, { type: 'coger', id: tapada.id });
+  nada(s, { type: 'robar' });
+  nada(s, { type: 'tirar', id: s.manos[j][0].id });
+  nada(s, null);
+  s.manos[j] = manoBallena('ancla', 'bota', 'silla', 'faro', 'reloj', 'cofre', 'espina');
+  const t = ballena.applyAction(s, { type: 'coger', id: libre.id }, j).state;
+  nada(t, { type: 'coger', id: ballena.libres(t.fichas)[0].id });
+  nada(t, { type: 'tirar', id: t.manos[1 - j][0].id });
 });
 
-test('Ballena: el chorro da otro turno y gana quien suma más', () => {
+test('Ballena: completar con una ficha robada puntúa trío y robo, y no se roba dos veces seguidas', () => {
   const s = ballena.createInitialState();
   s.turn = 0; s.puntos = [0, 0];
-  s.fichas = ['cofre', 'cofre', 'chorro', 'chorro', 'bota', 'bota'].map((k, i) => ({ id: 'f' + i, k, x: (i * 2) % 6, y: Math.floor(i / 3), z: 0 }));
-  let r = ballena.applyAction(s, { type: 'pair', a: 'f2', b: 'f3' }, 0).state;
-  assert.equal(r.turn, 0);
-  r = ballena.applyAction(r, { type: 'pair', a: 'f0', b: 'f1' }, 0).state;
+  s.manos[0] = manoBallena('bota', 'bota', 'bota', 'ancla', 'timon', 'barril', 'piano');
+  s.tirada = { id: 'x', k: 'piano', fija: false };
+  assert.deepEqual(ballena.analizar(s.manos[0]).sirven, ['piano']);
+  const r = ballena.applyAction(s, { type: 'robar' }, 0).state;
+  assert.deepEqual(r.puntos, [7, 0]);
+  assert.equal(r.manos[0].length, 7);
+  assert.equal(r.fichas.length, 43);
   assert.equal(r.turn, 1);
-  r = ballena.applyAction(r, { type: 'pair', a: 'f4', b: 'f5' }, 1).state;
-  assert.deepEqual(r.puntos, [6, 1]);
-  assert.equal(r.winner, 0);
+  s.manos[0] = manoBallena('ancla', 'bota', 'silla', 'faro', 'reloj', 'cofre', 'espina');
+  let q = ballena.applyAction(s, { type: 'robar' }, 0).state;
+  q = ballena.applyAction(q, { type: 'tirar', id: q.manos[0][0].id }, 0).state;
+  assert.equal(ballena.applyAction(q, { type: 'robar' }, 1).state, q);
 });
 
-test('Ballena: lo que está boca abajo no se envía al otro', () => {
+test('Ballena: ni la mano del otro ni lo que está boca abajo se envían', () => {
   const s = ballena.createInitialState();
   const v = redactStateForPlayer('ballena', s, 1);
+  assert.ok(v.manos[0].every(f => f === null));
+  assert.deepEqual(v.manos[1], s.manos[1]);
   s.fichas.forEach((f, i) => assert.equal(v.fichas[i].k, ballena.situacion(s.fichas, f) === 'libre' ? f.k : null));
-  assert.ok(v.fichas.some(f => f.k === null));
 });
