@@ -958,19 +958,15 @@ function foPeso(k) {
 }
 
 // ---- Dentro de la Ballena ----
-// Suma lo que gana con cada pareja y resta parte de lo mejor que le deja al rival. A veces se despista un poco.
+// Solo mira las fichas que están a la vista: coge la que más vale y evita dejarle una buena al rival.
 export function pickBallenaAction(s) {
   if (s.status !== 'playing') return null;
-  const yo = s.turn;
+  const vistas = BA.parejas(BA.ocultar(s.fichas));
   let mejor = null, nota = -Infinity;
-  for (const [a, b] of BA.parejas(s.fichas)) {
-    const quedan = s.fichas.filter(f => f !== a && f !== b);
-    const sig = BA.parejas(quedan);
-    const botin = [s.botin[0], s.botin[1]];
-    botin[yo] = [...botin[yo], a.k];
-    const ve = (quien) => Math.max(0, ...sig.map(([x]) => BA.valorPareja({ ...s, botin }, x.k, quien).total));
-    const repite = BA.OBJETOS[a.k].otra || (quedan.length && !sig.length);
-    const n = BA.valorPareja(s, a.k, yo).total + (repite ? 0.8 * ve(yo) : -0.6 * ve(1 - yo)) + Math.random() * 0.9;
+  for (const [a, b] of vistas) {
+    const o = BA.OBJETOS[a.k];
+    const resto = Math.max(0, ...vistas.filter(([x, y]) => ![x, y].some(f => f === a || f === b)).map(([x]) => BA.OBJETOS[x.k].pts));
+    const n = o.pts + (o.otra ? resto : -0.5 * resto) + Math.random() * 1.2;
     if (n > nota) { nota = n; mejor = { type: 'pair', a: a.id, b: b.id }; }
   }
   return mejor;

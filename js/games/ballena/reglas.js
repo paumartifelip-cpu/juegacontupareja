@@ -1,5 +1,7 @@
 // Dentro de la Ballena — reglas. Un montón de fichas para los dos: por turnos, cada uno saca una pareja igual.
 // Una ficha está libre si no tiene nada encima y tiene despejado el lado izquierdo o el derecho.
+// Las que no están libres van boca abajo. Debajo de todo hay un secreto: lo más grande que se ha tragado la ballena.
+import { elegirSecreto } from './secretos.js';
 
 // 16 objetos, 4 fichas de cada uno (2 parejas)
 export const OBJETOS = {
@@ -21,8 +23,7 @@ export const OBJETOS = {
   espina: { nombre: 'Espina', pts: -2 },
 };
 export const ORDEN = Object.keys(OBJETOS);
-export const BONUS_COLECCION = 3; // por llevarte las dos parejas del mismo objeto
-export const VENTAJA_SEGUNDO = 3;  // empezar es ventaja: el segundo sale con estos puntos
+export const VENTAJA_SEGUNDO = 2;  // empezar es ventaja: el segundo sale con estos puntos
 export const COLUMNAS = 7;
 export const FILAS = 6;
 
@@ -88,10 +89,9 @@ function revolver(fichas) {
   // Si ni así se puede (fichas unas encima de otras), caen todas al suelo
   const suelo = HUECOS.filter(h => h.z === 0).sort((a, b) => Math.abs(a.y - 2.5) - Math.abs(b.y - 2.5) || a.x - b.x);
   const nuevas = mismas || repartir(suelo.slice(0, fichas.length), ks);
-  // Cada ficha conserva su id: en la pantalla se ve cómo se mueve
-  const ids = {};
-  for (const f of fichas) (ids[f.k] ||= []).push(f.id);
-  return ordenar(nuevas.map(f => ({ id: ids[f.k].pop(), ...f })));
+  // Los id se reparten de nuevo: nadie sabe qué hay en las que vuelven a quedar boca abajo
+  const ids = barajar(fichas.map(f => f.id));
+  return ordenar(nuevas.map((f, i) => ({ id: ids[i], ...f })));
 }
 
 export function createInitialState() {
@@ -101,23 +101,21 @@ export function createInitialState() {
     status: 'playing',
     fichas,
     puntos: turn === 0 ? [0, VENTAJA_SEGUNDO] : [VENTAJA_SEGUNDO, 0],
-    botin: [[], []], // objetos de cada pareja, en orden
+    parejas: [0, 0],
+    secreto: elegirSecreto(),
     turn,
     primero: turn,
     seq: 0,
     ultima: null,
     winner: null,
-    lastLog: 'La ballena se os ha tragado. Sacad cosas por parejas hasta llegar a la salida.',
+    lastLog: 'La ballena se os ha tragado. ¿Qué más habrá aquí dentro?',
   };
 }
 
 export const getActor = (s) => s.turn;
 
-// Puntos que daría sacar una pareja de k ahora mismo
-export function valorPareja(s, k, quien) {
-  const coleccion = s.botin[quien].includes(k) ? BONUS_COLECCION : 0;
-  return { base: OBJETOS[k].pts, coleccion, total: OBJETOS[k].pts + coleccion };
-}
+// Lo que puede ver un jugador: de las fichas boca abajo no se sabe el dibujo
+export const ocultar = (fichas) => fichas.map(f => (situacion(fichas, f) === 'libre' ? f : { ...f, k: null }));
 
 export function applyAction(prev, action, actorIndex) {
   if (!prev || prev.status !== 'playing' || !action || action.type !== 'pair') return { state: prev };
@@ -130,15 +128,14 @@ export function applyAction(prev, action, actorIndex) {
 
   const s = structuredClone(prev);
   const j = s.turn, k = a.k, o = OBJETOS[k];
-  const v = valorPareja(s, k, j);
   s.fichas = s.fichas.filter(f => f.id !== a.id && f.id !== b.id);
-  s.puntos[j] += v.total;
-  s.botin[j].push(k);
+  s.puntos[j] += o.pts;
+  s.parejas[j] += 1;
   s.seq += 1;
   const quedan = s.fichas.length;
-  s.ultima = { j, k, ids: [a.id, b.id], ...v, otra: !!o.otra && quedan > 0, revuelto: false };
-  let sound = v.total >= 5 ? 'gem' : v.total < 0 ? 'oops' : 'place';
-  s.lastLog = `${o.nombre}: ${v.total > 0 ? '+' : v.total < 0 ? '−' : ''}${Math.abs(v.total)} ${Math.abs(v.total) === 1 ? 'punto' : 'puntos'}`;
+  s.ultima = { j, k, ids: [a.id, b.id], pts: o.pts, otra: !!o.otra && quedan > 0, revuelto: false };
+  let sound = o.pts >= 5 ? 'gem' : o.pts < 0 ? 'oops' : 'place';
+  s.lastLog = `${o.nombre}: ${o.pts > 0 ? '+' : o.pts < 0 ? '−' : ''}${Math.abs(o.pts)} ${Math.abs(o.pts) === 1 ? 'punto' : 'puntos'}`;
 
   if (!quedan) {
     s.status = 'finished';

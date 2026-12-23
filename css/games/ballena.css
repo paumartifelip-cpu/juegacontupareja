@@ -51,7 +51,13 @@ html body[data-game='ballena'][data-game] {
   border: 0;
   background: none;
 }
-.ba-cara {
+/* La barriga: azul noche, con el secreto dentro. Se va viendo al quitar fichas */
+.ba-barriga { position: absolute; inset: -6px -2px -8px; border-radius: calc(var(--tw, 48px) * 1.25); background: #22304f; }
+.ba-secreto { position: absolute; inset: 5% 6%; width: 88%; height: 90%; }
+.ba-cola { display: none; position: absolute; right: 9%; bottom: calc(100% - 3px); width: 84px; }
+.con-cola .ba-cola { display: block; }
+.con-cola .ba-monton { transform: translateY(18px); }
+.ba-cara, .ba-dorso {
   --g: calc(var(--tw, 48px) * 0.09);
   position: absolute;
   inset: 0 1.5px 1.5px 0;
@@ -61,18 +67,20 @@ html body[data-game='ballena'][data-game] {
   background: #fffdf8;
   box-shadow: var(--g) var(--g) 0 #d98873;
 }
+.ba-cara { animation: ba-gira 0.28s ease-out; }
+@keyframes ba-gira { from { transform: rotateY(90deg); } }
+.ba-fantasma .ba-cara { animation: none; }
 .ba-cara .ba-svg { width: 66%; height: 58%; margin-top: 20%; }
 .ba-n { position: absolute; left: 11%; top: 5%; font: 800 calc(var(--tw, 48px) * 0.25)/1.2 'Plus Jakarta Sans', sans-serif; color: #22304f; }
-.ba-n.is-mas { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .ba-cara .ba-otra { position: absolute; right: 11%; top: 8%; width: 23%; height: auto; }
-/* Las que no se pueden coger se quedan apagadas, del color del fondo */
-.ba-f.is-tapada .ba-cara, .ba-f.is-apretada .ba-cara { background: #efc3b4; box-shadow: var(--g) var(--g) 0 #d98873, inset 0 0 0 1px #dfa08d; }
-.ba-f.is-tapada .ba-cara > *, .ba-f.is-apretada .ba-cara > * { opacity: 0.38; }
+/* Boca abajo: rosa con un arco, sin decir qué es */
+.ba-dorso { background: #f1bfae; box-shadow: var(--g) var(--g) 0 #cf7c67, inset 0 0 0 1px #dd9a86; }
+.ba-dorso::after { content: ''; width: 34%; aspect-ratio: 1; border-radius: 50%; border: calc(var(--tw, 48px) * 0.07) solid #e2a391; }
 .ba-f.is-tapada, .ba-f.is-apretada { cursor: default !important; }
 .ba-f.is-sel, .ba-f.is-pista { z-index: 900 !important; }
-.ba-f.is-sel .ba-cara, .ba-fantasma .ba-cara { box-shadow: var(--g) var(--g) 0 #d98873, 0 0 0 4px #22304f; }
-.ba-f.is-pista .ba-cara { box-shadow: var(--g) var(--g) 0 #d98873; outline: 4px dashed #22304f; outline-offset: -1px; }
-.ba-f:focus-visible { outline: 3px solid #22304f; outline-offset: 2px; }
+.ba-f.is-sel .ba-cara, .ba-fantasma .ba-cara { box-shadow: var(--g) var(--g) 0 #d98873, 0 0 0 4px #2b8c8c; }
+.ba-f.is-pista .ba-cara { outline: 4px dashed #2b8c8c; outline-offset: -1px; }
+.ba-f:focus-visible { outline: 3px solid #2b8c8c; outline-offset: 2px; }
 .ba-f.is-sel:focus-visible { outline: none; }
 .ba-fantasma { position: fixed; z-index: 9000; pointer-events: none; }
 
@@ -82,20 +90,45 @@ html body[data-game='ballena'][data-game] {
 .ba-btn { height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: #22304f; color: #fff !important; font-weight: 800 !important; }
 .ba-btn:disabled { opacity: 0.35; cursor: default !important; }
 
-/* Final */
-.ba-fin { position: absolute; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 10px; overflow: auto; }
-.ba-fin-caja { width: min(360px, 100%); padding: 24px; border-radius: 28px; background: #fffdf8; text-align: center; }
-.ba-fin-caja h2 { margin: 2px 0 14px; font-size: 28px; font-weight: 800; line-height: 1.1; }
-.ba-fila { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; padding: 10px 0; border-top: 1.5px solid #f0d3c9; text-align: left; }
-.ba-fila strong { font-size: 26px; line-height: 1; }
-.ba-fila small { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; opacity: 0.8; }
-.ba-fin .ba-btn { width: 100%; margin-top: 8px; }
+/* Final y explicación. El final espera un poco para que se vea el secreto entero */
+.ba-fin { position: absolute; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 8px; overflow: auto; animation: ba-aparece 0.4s 2.2s both; }
+.ba-fin.is-ya { animation: none; }
+@keyframes ba-aparece { from { opacity: 0; visibility: hidden; } }
+.ba-fin-caja { width: min(360px, 100%); padding: 18px 20px; border-radius: 28px; background: #fffdf8; text-align: center; box-shadow: 0 0 0 100vmax rgba(245, 181, 163, 0.55); }
+.ba-fin-caja h2 { margin: 2px 0 10px; font-size: 26px; font-weight: 800; line-height: 1.12; }
+.ba-fin-dib { height: 170px; margin-bottom: 10px; padding: 10px; border-radius: 20px; background: #22304f; }
+.ba-fin-dib svg { width: 100%; height: 100%; }
+.ba-fila { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1.5px solid #f0d3c9; }
+.ba-fila strong { font-size: 24px; line-height: 1; }
+.ba-fila small { margin-left: 4px; padding: 1px 8px; border-radius: 99px; background: #22304f; color: #fff; font-size: 12px; }
+.ba-fin .ba-btn { width: 100%; margin-top: 12px; }
+.ba-fin-caja .ba-col-t { margin: 8px 0 6px; font-size: 13px; }
+.ba-col { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.ba-q { display: grid; place-items: center; aspect-ratio: 0.85; border-radius: 8px; background: #f6ddd4; font-size: 14px; }
+.ba-q.is-ya { background: #22304f; }
+.ba-q svg { width: 80%; height: 80%; }
+.ba-paso { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 12px; padding: 8px 0; text-align: left; font-size: 15px; }
+.ba-paso span { display: flex; justify-content: center; gap: 5px; }
+.ba-mini { display: grid; place-items: center; width: 40px; height: 50px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 2px #22304f; font: 800 24px/1 'Plus Jakarta Sans', sans-serif; }
+.ba-mini:empty { background: #f1bfae; }
+.ba-mini.is-secreto { width: 85px; background: #22304f; color: #f0ab2e; }
+.ba-mini svg { width: 28px; height: 28px; }
 
 /* Móvil en vertical: de borde a borde, para que las fichas sean grandes */
 @media (max-width: 560px) and (max-aspect-ratio: 1/1) {
   .ba { width: calc(100vw - 8px); max-width: none; margin-left: calc(50% - 50vw + 4px); }
 }
 @media (max-width: 400px) { .ba-pie p { font-size: 14px; } }
+
+@media (max-aspect-ratio: 1/1) and (max-height: 640px) {
+  .ba-fin { padding: 2px 8px; }
+  .ba-fin-caja { padding: 10px 16px; border-radius: 22px; }
+  .ba-fin-dib { height: 104px; margin-bottom: 6px; padding: 6px; }
+  .ba-fin-caja h2 { font-size: 22px; margin-bottom: 6px; }
+  .ba-fila { padding: 3px 0; }
+  .ba-fin .ba-btn { margin-top: 8px; }
+  .ba-fin-caja .ba-col-t { margin: 4px 0; }
+}
 
 /* Apaisado: marcadores a los lados y el montón en medio */
 @media (min-aspect-ratio: 1/1) {
@@ -106,8 +139,16 @@ html body[data-game='ballena'][data-game] {
   .ba { grid-template: 46px minmax(0, 1fr) / 160px minmax(0, 1fr) 160px; grid-template-areas: 'a z b' 'p z p2'; gap: 4px; }
   .ba-pie { flex-direction: column; justify-content: center; align-items: stretch; height: auto; padding: 0 6px; }
   .ba-pie p { flex: none; height: 38px; white-space: normal; font-size: 14px; }
-  .ba-fin-caja { padding: 12px 18px; }
-  .ba-fin-caja h2 { font-size: 21px; margin-bottom: 6px; }
-  .ba-fila { padding: 5px 0; }
+  .ba-fin { padding: 4px; }
+  .ba-fin-caja { width: min(560px, 100%); padding: 10px 14px; border-radius: 20px; }
+  .ba-fin-caja:not(.ba-exp) { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; }
+  .ba-fin-dib { height: 200px; margin: 0; }
+  .ba-fin-caja h2 { font-size: 19px; margin-bottom: 4px; }
+  .ba-fila { padding: 3px 0; }
+  .ba-fila strong { font-size: 19px; }
+  .ba-paso { padding: 3px 0; font-size: 14px; }
+  .ba-mini { height: 40px; width: 34px; }
+  .ba-fin .ba-btn { margin-top: 6px; }
+  .ba-fin-caja .ba-col-t { margin: 3px 0; }
 }
-@media (prefers-reduced-motion: reduce) { .ba-monton { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .ba-monton, .ba-cara, .ba-fin { animation: none !important; } }

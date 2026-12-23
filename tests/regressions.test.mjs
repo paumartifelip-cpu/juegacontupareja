@@ -855,17 +855,22 @@ test('Ballena: solo se sacan dos fichas iguales, libres y en tu turno', () => {
   nada(null);
 });
 
-test('Ballena: llevarse las dos parejas suma 3 y el chorro da otro turno', () => {
+test('Ballena: el chorro da otro turno y gana quien suma más', () => {
   const s = ballena.createInitialState();
   s.turn = 0; s.puntos = [0, 0];
-  const poner = (ks) => ks.map((k, i) => ({ id: 'f' + i, k, x: (i * 2) % 6, y: Math.floor(i / 3), z: 0 }));
-  s.fichas = poner(['cofre', 'cofre', 'chorro', 'chorro', 'cofre', 'cofre', 'bota', 'bota']);
+  s.fichas = ['cofre', 'cofre', 'chorro', 'chorro', 'bota', 'bota'].map((k, i) => ({ id: 'f' + i, k, x: (i * 2) % 6, y: Math.floor(i / 3), z: 0 }));
   let r = ballena.applyAction(s, { type: 'pair', a: 'f2', b: 'f3' }, 0).state;
   assert.equal(r.turn, 0);
   r = ballena.applyAction(r, { type: 'pair', a: 'f0', b: 'f1' }, 0).state;
   assert.equal(r.turn, 1);
-  r = ballena.applyAction(r, { type: 'pair', a: 'f6', b: 'f7' }, 1).state;
-  r = ballena.applyAction(r, { type: 'pair', a: 'f4', b: 'f5' }, 0).state;
-  assert.deepEqual(r.puntos, [1 + 5 + 5 + 3, 1]);
+  r = ballena.applyAction(r, { type: 'pair', a: 'f4', b: 'f5' }, 1).state;
+  assert.deepEqual(r.puntos, [6, 1]);
   assert.equal(r.winner, 0);
+});
+
+test('Ballena: lo que está boca abajo no se envía al otro', () => {
+  const s = ballena.createInitialState();
+  const v = redactStateForPlayer('ballena', s, 1);
+  s.fichas.forEach((f, i) => assert.equal(v.fichas[i].k, ballena.situacion(s.fichas, f) === 'libre' ? f.k : null));
+  assert.ok(v.fichas.some(f => f.k === null));
 });

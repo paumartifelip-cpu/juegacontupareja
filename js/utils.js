@@ -1,4 +1,5 @@
 // Shared security, sanitization, and online state-redaction helpers
+import { ocultar as ocultarBallena } from './games/ballena/reglas.js';
 
 export function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({
@@ -98,6 +99,9 @@ export function redactStateForPlayer(gameId, rawState, viewerIndex) {
       s.players[other].hand = s.players[other].hand.map(() => null);
     }
     if (Array.isArray(s.deck)) s.deck = s.deck.map(() => null);
+  } else if (gameId === 'ballena') {
+    // Las fichas boca abajo no se saben hasta que quedan libres
+    if (Array.isArray(s.fichas)) s.fichas = ocultarBallena(s.fichas);
   } else if (gameId === 'oroAndes') {
     if (s.phase !== 'finished' && s.phase !== 'roundEnd') {
       const hiddenHand = {};
