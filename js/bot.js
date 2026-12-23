@@ -13,6 +13,7 @@ import { getLegalPlacements as getRebajasMoves, getMap as getRebajasMap } from '
 import { GOODS_ORDER as ANDES_GOODS, ITEM_META as ANDES_META, handCount as andesHandCount, isValidExchange as andesValidExchange } from './games/oroAndes.js';
 import { ingresosPrevistos as aldeaPrevistos, puedeComprar as aldeaPuedeComprar, puedeReclutar as aldeaPuedeReclutar, cartasCambiables as aldeaCambiables } from './games/aldeaVikinga/reglas.js';
 import * as FO from './games/fiebreOro/reglas.js';
+import * as BA from './games/ballena/reglas.js';
 import { CARTA as FO_CARTA, COLECCIONES as FO_COL, ORDEN_COLECCIONES as FO_ORDEN } from './games/fiebreOro/datos.js';
 import { CARTAS as ALDEA_CARTAS, CARTA as ALDEA_CARTA, PERSONAJES as ALDEA_PERSONAJES } from './games/aldeaVikinga/datos.js';
 import { getLegalPawnMoves as getFugaMoves, shortestPath as fugaShortestPath, canPlaceWall as fugaCanPlaceWall, SIZE as FUGA_SIZE } from './games/fugaCarcel.js';
@@ -956,6 +957,25 @@ function foPeso(k) {
   return c.valor;
 }
 
+// ---- Dentro de la Ballena ----
+// Suma lo que gana con cada pareja y resta parte de lo mejor que le deja al rival. A veces se despista un poco.
+export function pickBallenaAction(s) {
+  if (s.status !== 'playing') return null;
+  const yo = s.turn;
+  let mejor = null, nota = -Infinity;
+  for (const [a, b] of BA.parejas(s.fichas)) {
+    const quedan = s.fichas.filter(f => f !== a && f !== b);
+    const sig = BA.parejas(quedan);
+    const botin = [s.botin[0], s.botin[1]];
+    botin[yo] = [...botin[yo], a.k];
+    const ve = (quien) => Math.max(0, ...sig.map(([x]) => BA.valorPareja({ ...s, botin }, x.k, quien).total));
+    const repite = BA.OBJETOS[a.k].otra || (quedan.length && !sig.length);
+    const n = BA.valorPareja(s, a.k, yo).total + (repite ? 0.8 * ve(yo) : -0.6 * ve(1 - yo)) + Math.random() * 0.9;
+    if (n > nota) { nota = n; mejor = { type: 'pair', a: a.id, b: b.id }; }
+  }
+  return mejor;
+}
+
 export function pickBotAction(gameId, state) {
   if (gameId === 'citaSorpresa') return pickCitaSorpresaAction(state);
   if (gameId === 'ito') return pickItoBotAction(state);
@@ -967,5 +987,6 @@ export function pickBotAction(gameId, state) {
   if (gameId === 'fugaCarcel') return pickFugaCarcelAction(state);
   if (gameId === 'aldeaVikinga') return pickAldeaVikingaAction(state);
   if (gameId === 'fiebreOro') return pickFiebreOroAction(state);
+  if (gameId === 'ballena') return pickBallenaAction(state);
   return null;
 }

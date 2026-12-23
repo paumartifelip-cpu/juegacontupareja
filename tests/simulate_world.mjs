@@ -24,6 +24,7 @@ import * as oa from '../js/games/oroAndes.js';
 import * as fc from '../js/games/fugaCarcel.js';
 import * as av from '../js/games/aldeaVikinga/reglas.js';
 import * as fo from '../js/games/fiebreOro.js';
+import * as ba from '../js/games/ballena.js';
 
 // La pantalla de Aldea Vikinga va en otro archivo; si existe, también se prueba a pintarla.
 let avPantalla = null;
@@ -704,6 +705,26 @@ function runGlobalTournament() {
       if (s.status === 'finished') { finished++; if (s.winner === 0) p0Wins++; else p1Wins++; } else stuck++;
     }
     report.fiebreOro = { games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, stuck };
+  }
+
+  // 11. Dentro de la Ballena
+  {
+    let finished = 0, p0Wins = 0, p1Wins = 0, stuck = 0;
+    for (let g = 0; g < GAMES_PER_TYPE; g++) {
+      const names = pairNames(g);
+      let s = ba.createInitialState();
+      fuzzAll(ba, s);
+      let guard = 0;
+      while (s.status !== 'finished' && guard++ < 40) {
+        if (guard % 5 === 1) smokeRenderBothClients('ballena', ba, s, names);
+        const next = ba.applyAction(s, pickBotAction('ballena', s), s.turn).state;
+        if (next === s) break;
+        s = next;
+      }
+      smokeRenderBothClients('ballena', ba, s, names);
+      if (s.status === 'finished') { finished++; if (s.winner === 0) p0Wins++; else if (s.winner === 1) p1Wins++; } else stuck++;
+    }
+    report.ballena = { games: GAMES_PER_TYPE, finished, p0Wins, p1Wins, stuck };
   }
 
   return report;

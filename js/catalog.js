@@ -13,8 +13,24 @@ import * as quienEsMas from './games/quienEsMas.js';
 import * as impostor from './games/impostor.js';
 import * as aldeaVikinga from './games/aldeaVikinga.js';
 import * as fiebreOro from './games/fiebreOro.js';
+import * as ballena from './games/ballena.js';
 
 export const GAMES = {
+  ballena: {
+    id: 'ballena',
+    mod: ballena,
+    cover: 'assets/cover-ballena.jpg',
+    icon: 'assets/icon-ballena.jpg',
+    guide: 'assets/icon-ballena.jpg',
+    name: 'Dentro de la Ballena',
+    short: 'La Ballena',
+    kind: 'Fichas',
+    meta: 'Busca parejas entre 64 fichas',
+    color: '#8E2F4A',
+    grad: 'linear-gradient(155deg, #b0405f 0%, #6d1f38 100%)',
+    btnBg: '#7d2540',
+    darkText: false,
+  },
   fiebreOro: {
     id: 'fiebreOro',
     mod: fiebreOro,
@@ -213,6 +229,28 @@ export const GAMES = {
 };
 
 export const HOW_TO = {
+  ballena: {
+    image: 'assets/icon-ballena.jpg',
+    goal: 'Os ha tragado una ballena. Id sacando por parejas todo lo que se ha comido. Cuando no quede nada, gana quien tenga más puntos.',
+    turn: {
+      title: 'En tu turno',
+      items: [
+        'Busca dos fichas con el mismo dibujo.',
+        'Las dos tienen que estar libres: son las que se ven claras.',
+        'Toca una y luego la otra. Te llevas sus puntos y le toca al otro.',
+        'Quién empieza va a suerte. El segundo sale con 3 puntos, porque empezar es ventaja.',
+      ],
+    },
+    steps: [
+      { n: '1', title: '¿Qué ficha está libre?', body: 'La que no tiene nada encima y tiene despejado el lado izquierdo o el derecho. Las que se ven oscuras todavía no se pueden coger: hay que quitar antes las que les estorban.' },
+      { n: '2', title: 'Los puntos', body: 'El número de la esquina es lo que ganas con la pareja. El cofre es el que más vale: 5.' },
+      { n: '3', title: 'Las dos parejas', body: 'De cada objeto hay 4 fichas, o sea, 2 parejas. Si te llevas las dos, ganas 3 puntos más.' },
+      { n: '4', title: 'Fichas especiales', body: 'El chorro de agua te da otro turno. La espina de pescado te quita 2 puntos: intenta que se la lleve el otro.' },
+      { n: '5', title: 'El estornudo', body: 'Si después de tu jugada no queda ninguna pareja libre, la ballena estornuda, las fichas se cambian de sitio y repites turno.' },
+      { n: '6', title: 'El truco', body: 'Antes de quitar una pareja, mira qué destapas: puede ser justo lo que necesita el otro.' },
+    ],
+    win: 'Gana quien tenga más puntos cuando no queden fichas.',
+  },
   fiebreOro: {
     image: 'assets/icon-fiebreOro.jpg',
     goal: 'California, 1849. Reúne lugares del mismo color para formar colecciones. Gana quien complete antes 3 colecciones de colores distintos.',

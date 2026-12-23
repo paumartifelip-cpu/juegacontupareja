@@ -17,6 +17,7 @@ import * as fuga from '../js/games/fugaCarcel.js';
 import * as impostor from '../js/games/impostor.js';
 import * as aldea from '../js/games/aldeaVikinga/reglas.js';
 import * as fiebre from '../js/games/fiebreOro/reglas.js';
+import * as ballena from '../js/games/ballena/reglas.js';
 
 test('Pulpos: las piezas se tapan al empezar y al cambiar de turno', () => {
   let s = pulpos.applyAction(pulpos.createInitialState(), { type: 'startBattle' }, 0).state;
@@ -822,4 +823,49 @@ test('Fiebre del Oro: ¡Ni hablar! anula y se puede contraatacar', () => {
   r = fiebre.applyAction(r.state, { type: 'accept' }, 1);
   assert.equal(r.state.pending.type, 'pay');
   assert.equal(r.state.pending.amount, 5);
+});
+
+test('Ballena: siempre hay jugada, no se pierden fichas y se vacía el montón', () => {
+  for (let g = 0; g < 60; g++) {
+    let s = ballena.createInitialState();
+    for (let n = 1; n <= 32; n++) {
+      const par = ballena.parejas(s.fichas);
+      assert.ok(par.length > 0);
+      const [a, b] = par[Math.floor(Math.random() * par.length)];
+      s = ballena.applyAction(s, { type: 'pair', a: a.id, b: b.id }, s.turn).state;
+      assert.equal(new Set(s.fichas.map(f => f.id)).size, 64 - 2 * n);
+    }
+    assert.equal(s.status, 'finished');
+  }
+});
+
+test('Ballena: solo se sacan dos fichas iguales, libres y en tu turno', () => {
+  const s = ballena.createInitialState();
+  const [a, b] = ballena.parejas(s.fichas)[0];
+  const libres = ballena.libres(s.fichas);
+  const tapada = s.fichas.find(f => !libres.includes(f));
+  const gemela = s.fichas.find(f => f !== tapada && f.k === tapada.k);
+  const distinta = libres.find(f => f.k !== a.k);
+  const nada = (accion, quien = s.turn) => assert.equal(ballena.applyAction(s, accion, quien).state, s);
+  nada({ type: 'pair', a: a.id, b: b.id }, 1 - s.turn);
+  nada({ type: 'pair', a: a.id, b: a.id });
+  nada({ type: 'pair', a: a.id, b: distinta.id });
+  nada({ type: 'pair', a: tapada.id, b: gemela.id });
+  nada({ type: 'pair' });
+  nada(null);
+});
+
+test('Ballena: llevarse las dos parejas suma 3 y el chorro da otro turno', () => {
+  const s = ballena.createInitialState();
+  s.turn = 0; s.puntos = [0, 0];
+  const poner = (ks) => ks.map((k, i) => ({ id: 'f' + i, k, x: (i * 2) % 6, y: Math.floor(i / 3), z: 0 }));
+  s.fichas = poner(['cofre', 'cofre', 'chorro', 'chorro', 'cofre', 'cofre', 'bota', 'bota']);
+  let r = ballena.applyAction(s, { type: 'pair', a: 'f2', b: 'f3' }, 0).state;
+  assert.equal(r.turn, 0);
+  r = ballena.applyAction(r, { type: 'pair', a: 'f0', b: 'f1' }, 0).state;
+  assert.equal(r.turn, 1);
+  r = ballena.applyAction(r, { type: 'pair', a: 'f6', b: 'f7' }, 1).state;
+  r = ballena.applyAction(r, { type: 'pair', a: 'f4', b: 'f5' }, 0).state;
+  assert.deepEqual(r.puntos, [1 + 5 + 5 + 3, 1]);
+  assert.equal(r.winner, 0);
 });

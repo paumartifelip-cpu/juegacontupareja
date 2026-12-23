@@ -281,10 +281,11 @@ function scheduleBotIfNeeded() {
   if (!state.currentGameId || !state.gameState) return;
   // En Fiebre del Oro la máquina solo piensa cuando le toca (también para responder o pagar en tu turno)
   if (state.currentGameId === 'fiebreOro' && GAMES.fiebreOro.mod.getActor(state.gameState) !== 1) return;
+  if (state.currentGameId === 'ballena' && state.gameState.turn !== 1) return;
   const action = pickBotAction(state.currentGameId, state.gameState);
   if (!action) return;
   if (state.currentGameId === 'citaSorpresa' && action.type === 'rollDice') return;
-  const botDelay = state.currentGameId === 'ito' ? 350 : state.currentGameId === 'pulpos' ? 1650 : state.currentGameId === 'fiebreOro' ? 1100 : 580;
+  const botDelay = state.currentGameId === 'ito' ? 350 : state.currentGameId === 'pulpos' ? 1650 : state.currentGameId === 'fiebreOro' ? 1100 : state.currentGameId === 'ballena' ? 1900 : 580;
   botTimer = setTimeout(() => {
     if (!state.currentGameId || !state.gameState || state.playMode !== 'bot' || inSession()) return;
     handleAction(action, 1);
@@ -394,13 +395,13 @@ function updateChrome() {
       storeTopSub.textContent = GAMES[state.currentGameId].meta;
     } else if (state.tab === 'games') {
       storeTopTitle.textContent = 'Juegos';
-      storeTopSub.textContent = '10 juegos para dos y 3 en grupo';
+      storeTopSub.textContent = '11 juegos para dos y 3 en grupo';
     } else if (state.tab === 'room') {
       storeTopTitle.textContent = 'Sala';
       storeTopSub.textContent = 'Juega online desde cualquier lugar';
     } else {
       storeTopTitle.textContent = 'Hoy';
-      storeTopSub.textContent = `Hola, ${state.myName} · 13 juegos listos`;
+      storeTopSub.textContent = `Hola, ${state.myName} · 14 juegos listos`;
     }
   }
 
@@ -449,7 +450,7 @@ function renderHome() {
     <div class="own-home-head">
       <div>
         <h1>¿A qué jugamos hoy?</h1>
-        <p>${escapeHtml(state.myName)} · 10 juegos para dos y 3 en grupo</p>
+        <p>${escapeHtml(state.myName)} · 11 juegos para dos y 3 en grupo</p>
       </div>
       <div class="own-mode-pills">
         <button type="button" class="own-mp ${state.roomStatus !== 'online' && state.playMode === 'bot' ? 'active' : ''}" id="hms-bot">vs Máquina</button>
