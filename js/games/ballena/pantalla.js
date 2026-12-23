@@ -299,5 +299,5 @@ export function renderGame(container, s, ctx) {
     document.fonts?.ready?.then(again);
   }
   fit(container);
-  if (origen.length) despedir(origen);
+  if (origen.length && !tapa) despedir(origen);
 }
