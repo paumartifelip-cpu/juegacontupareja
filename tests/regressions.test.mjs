@@ -14,6 +14,7 @@ import * as pulpos from '../js/games/pulpos.js';
 import * as rebajas from '../js/games/guerraRebajas.js';
 import * as oro from '../js/games/oroAndes.js';
 import * as fuga from '../js/games/fugaCarcel.js';
+import * as mentesGrupo from '../js/games/mentesGrupo.js';
 import * as impostor from '../js/games/impostor.js';
 import * as aldea from '../js/games/aldeaVikinga/reglas.js';
 import * as fiebre from '../js/games/fiebreOro/reglas.js';
@@ -882,4 +883,27 @@ test('Ballena: ni la mano del otro ni lo que está boca abajo se envían', () =>
   assert.ok(v.manos[0].every(f => f === null));
   assert.deepEqual(v.manos[1], s.manos[1]);
   s.fichas.forEach((f, i) => assert.equal(v.fichas[i].k, ballena.situacion(s.fichas, f) === 'libre' ? f.k : null));
+});
+
+test('Mentes en grupo: con 10 personas, ordenar bien da el 100 % y al revés solo acierta la primera', () => {
+  for (const alReves of [false, true]) {
+    let s = mentesGrupo.createInitialState();
+    const haz = (a) => { s = mentesGrupo.applyAction(s, a).state; };
+    s.jugadores = [];
+    for (let i = 0; i < 10; i++) haz({ type: 'addPlayer', name: 'J' + i });
+    haz({ type: 'option', key: 'rondas', value: 3 });
+    haz({ type: 'start' });
+    for (let r = 0; r < 3; r++) {
+      assert.equal(new Set(s.numeros).size, 10);
+      for (let i = 0; i < 10; i++) { haz({ type: 'reveal' }); haz({ type: 'hide' }); }
+      const orden = [...Array(10).keys()].sort((a, b) => (s.numeros[a] - s.numeros[b]) * (alReves ? -1 : 1));
+      for (const index of orden) haz({ type: 'toggle', index });
+      haz({ type: 'confirm' });
+      for (let i = 0; i < 10; i++) haz({ type: 'next' });
+      haz({ type: 'round' });
+    }
+    assert.equal(s.phase, 'finished');
+    assert.equal(s.total, 30);
+    assert.equal(s.aciertos, alReves ? 3 : 30);
+  }
 });

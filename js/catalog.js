@@ -9,6 +9,7 @@ import * as guerraRebajas from './games/guerraRebajas.js';
 import * as oroAndes from './games/oroAndes.js';
 import * as fugaCarcel from './games/fugaCarcel.js';
 import * as sobremesa from './games/sobremesa.js';
+import * as mentesGrupo from './games/mentesGrupo.js';
 import * as quienEsMas from './games/quienEsMas.js';
 import * as impostor from './games/impostor.js';
 import * as aldeaVikinga from './games/aldeaVikinga.js';
@@ -194,6 +195,21 @@ export const GAMES = {
     color: '#a8283c',
     grad: 'linear-gradient(155deg, #c8455a 0%, #a8283c 100%)',
     btnBg: '#a8283c',
+    darkText: false,
+  },
+  mentesGrupo: {
+    id: 'mentesGrupo',
+    mod: mentesGrupo,
+    cover: 'assets/cover-ito.jpg',
+    icon: 'assets/icon-mentes.jpg',
+    guide: 'assets/icon-mentes.jpg',
+    name: 'Mentes en Sintonía: Grupo',
+    short: 'Mentes en Grupo',
+    kind: 'En grupo',
+    meta: 'De 5 a 10 personas, un móvil',
+    color: '#5b3f8c',
+    grad: 'linear-gradient(155deg, #7a5bb0 0%, #5b3f8c 100%)',
+    btnBg: '#5b3f8c',
     darkText: false,
   },
   quienEsMas: {
@@ -458,6 +474,25 @@ export const HOW_TO = {
       { n: '4', title: 'Sin repetir', body: 'Las cartas que ya salieron no vuelven a salir en las próximas partidas hasta que se acaba el montón.' },
     ],
     win: 'Carta final: la app sortea a quién le escribe cada uno una nota en papel. Se doblan y se leen más tarde, por ejemplo después de las campanadas.',
+  },
+  mentesGrupo: {
+    image: 'assets/icon-mentes.jpg',
+    goal: 'Cada persona tiene un número secreto del 1 al 100. Sin decirlo, tenéis que ordenaros de menor a mayor. Jugáis todos juntos. Ideal de 5 a 10 personas (valen de 3 a 16), con un solo móvil.',
+    turn: {
+      title: 'Cada ronda',
+      items: [
+        'Sale un tema con su escala: qué es un 1 y qué es un 100.',
+        'El móvil pasa de mano en mano y cada uno mira su número a escondidas.',
+        'Cada uno dice en voz alta algo del tema que encaje con su número.',
+        'Entre todos, tocad los nombres de menor a mayor y destapad.',
+      ],
+    },
+    steps: [
+      { n: '1', title: 'Un ejemplo', body: 'Si el tema es «animales que dan miedo» y tienes un 5, di «un gatito». Si tienes un 95, di «un cocodrilo en la bañera».' },
+      { n: '2', title: 'Los temas', body: 'Hay 120 temas en 6 grupos. Podéis elegir uno o mezclarlos todos, y si uno no os gusta, tocáis «Otro tema».' },
+      { n: '3', title: 'Los aciertos', body: 'Un nombre está en su sitio si su número es mayor que todos los que se han destapado antes.' },
+    ],
+    win: 'Al acabar veis vuestro porcentaje de sintonía. No gana uno: ganáis o perdéis juntos.',
   },
   quienEsMas: {
     image: 'assets/icon-quienEsMas.jpg',

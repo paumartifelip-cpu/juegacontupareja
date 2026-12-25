@@ -176,3 +176,24 @@ body:is([data-game='sobremesa'], [data-game='quienEsMas'], [data-game='impostor'
 }
 
 @media (prefers-reduced-motion: reduce) { .fm * { animation: none !important; transition: none !important; } }
+
+/* Mentes en Sintonía, en grupo */
+body[data-game='mentesGrupo'] { --scene: linear-gradient(#5b3f8c, #5b3f8c); }
+body[data-game='mentesGrupo'] #btn-toggle-bot { display: none; }
+.fm-mentes { --fondo: #5b3f8c; --acento: #5b3f8c; }
+.fm-mentes .fm-centro { gap: 12px; padding-top: 12px; }
+.mg-tema { padding: 16px 18px; min-height: 0; gap: 8px; }
+.mg-tema .fm-carta-texto { font-size: clamp(21px, 5.6vw, 28px); }
+.mg-escala { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding-top: 10px; border-top: 3px solid currentColor; font-size: 14px; font-weight: 700; line-height: 1.2; }
+.mg-escala span { flex: 1; text-align: left; }
+.mg-escala span:last-child { text-align: right; }
+.mg-escala b { display: block; font-size: 22px; }
+.fm .mg-numero { margin: 0; font-size: 104px; font-weight: 900; line-height: 1; color: #f3c451; }
+.mg-pos { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 8px; border-radius: 50%; background: #33241d; color: #fff; font-size: 14px; }
+.fm-mentes .qm-nombre { min-height: 46px; padding: 0 14px; font-size: 16px; }
+.mg-orden { display: flex; flex-direction: column; gap: 5px; width: 100%; max-width: 440px; margin: 0; padding: 0; list-style: none; }
+.mg-orden li { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 14px; border-radius: 12px; background: rgba(255, 255, 255, .14); font-weight: 800; }
+.mg-orden li span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-orden li b { font-size: 24px; }
+.mg-orden .is-ok { background: #fff6e0; color: #33241d; }
+.mg-orden .is-mal { background: #33241d; color: #fff; outline: 2px dashed #f3c451; outline-offset: -2px; }
